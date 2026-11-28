@@ -382,6 +382,8 @@ reused by the handbook. No chart library, no stock imagery, no template.
 | `xformers` import error | version mismatch with torch | drop the flag; PyTorch SDPA is fine |
 | Loss stuck near 1.0 | learning rate too low | `--learning_rate=1e-4` |
 | Training silent for minutes | it is loading, compiling, caching | wait; watch `nvidia-smi` |
+| Gallery stays empty after **Generate** | an exception inside `generate()` — OOM, unloadable adapter, or an API move in a new Gradio | `app/ui.py` raises `gr.Error`, so the browser shows the message and the server log keeps it; the notebook cell prints it to the cell output |
+| `TypeError: launch() got an unexpected keyword argument 'show_api'` | Gradio 6 dropped it, and moved `theme`/`css` from `Blocks()` to `launch()` | already handled: `app/ui.py` asks `inspect` which version it has and passes them to the right place |
 
 ---
 

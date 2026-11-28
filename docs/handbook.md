@@ -1405,6 +1405,29 @@ def generate(prompt, seed):
 On Colab, on a laptop, and inside a Modal container, `GPU` is the identity function. On a
 Space, it is the queue ticket.
 
+### The interface moves every year
+
+Gradio is not a stable API, and the failure mode is quiet rather than loud: the page loads,
+you press **Generate**, and the gallery stays empty. Two of those moves are worth knowing by
+name, because they are what a fresh `pip install gradio` will hand you:
+
+- **`show_api` is gone from `launch()`.** Passing it is a `TypeError`, so the app never
+  starts. Fine in Gradio 5, dead in 6.
+- **`theme` and `css` moved from `Blocks()` to `launch()`.** In Gradio 6 the old keyword is
+  accepted and ignored, so you get a working but unstyled page rather than an error.
+
+The version-agnostic fix is to ask the library instead of guessing:
+
+```python
+import inspect
+style_at_launch = "css" in inspect.signature(gr.Blocks.launch).parameters
+```
+
+And for the empty-gallery case: never let the handler fail silently. `app/ui.py` catches the
+exception and re-raises it as `gr.Error`, so the browser prints the real message —
+`generation failed: RuntimeError: CUDA out of memory` — instead of showing nothing at all.
+That one line is the difference between a five-minute fix and an afternoon.
+
 ### What ZeroGPU will not do
 
 - It is shared. Your 60-second slice is a slice, not a GPU.

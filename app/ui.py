@@ -67,6 +67,29 @@ except ImportError:
 _pipe = None
 
 
+def theme():
+    """The Soft theme, or None if the theme API has moved again."""
+    import gradio as gr
+
+    try:
+        return gr.themes.Soft(
+            primary_hue=gr.themes.colors.orange,
+            neutral_hue=gr.themes.colors.stone,
+            font=[gr.themes.GoogleFont("Inter"), "system-ui", "sans-serif"],
+        )
+    except Exception:  # noqa: BLE001 - theme API moves between versions
+        return None
+
+
+def styles_at_launch() -> bool:
+    """Gradio 6 moved `theme` and `css` from Blocks() to launch()."""
+    import inspect
+
+    import gradio as gr
+
+    return "css" in inspect.signature(gr.Blocks.launch).parameters
+
+
 def pipeline():
     """Load SD 1.5 + the LoRA exactly once per process."""
     global _pipe
@@ -98,41 +121,44 @@ def pipeline():
 @GPU
 def generate(prompt: str, negative: str, steps: int, cfg: float, seed: int,
              count: int, size: int):
+    import gradio as gr
     import torch
 
-    pipe = pipeline()
-    device = "cuda" if torch.cuda.is_available() else "cpu"
     prompt = (prompt or "").strip() or PRESETS["Window light"]
+    try:
+        pipe = pipeline()
+        device = "cuda" if torch.cuda.is_available() else "cpu"
 
-    images = []
-    for i in range(int(count)):
-        gen = torch.Generator(device).manual_seed(int(seed) + i)
-        image = pipe(
-            prompt=prompt,
-            negative_prompt=negative,
-            num_inference_steps=int(steps),
-            guidance_scale=float(cfg),
-            height=int(size),
-            width=int(size),
-            generator=gen,
-        ).images[0]
-        images.append((image, f"seed {int(seed) + i}"))
-    return images
+        images = []
+        for i in range(int(count)):
+            gen = torch.Generator(device).manual_seed(int(seed) + i)
+            image = pipe(
+                prompt=prompt,
+                negative_prompt=negative,
+                num_inference_steps=int(steps),
+                guidance_scale=float(cfg),
+                height=int(size),
+                width=int(size),
+                generator=gen,
+            ).images[0]
+            images.append((image, f"seed {int(seed) + i}"))
+        return images
+    except Exception as exc:  # noqa: BLE001 - an empty gallery with no message is worse
+        # Silence is the worst failure mode for a demo: the gallery just stays
+        # empty and nothing says why. Surface the real message as a toast and
+        # keep it in the server log.
+        print(f"generation failed: {type(exc).__name__}: {exc}", flush=True)
+        raise gr.Error(f"generation failed: {type(exc).__name__}: {exc}") from exc
 
 
 def build_demo():
     import gradio as gr
 
-    try:
-        theme = gr.themes.Soft(
-            primary_hue=gr.themes.colors.orange,
-            neutral_hue=gr.themes.colors.stone,
-            font=[gr.themes.GoogleFont("Inter"), "system-ui", "sans-serif"],
-        )
-    except Exception:  # noqa: BLE001 - theme API moves between versions
-        theme = None
+    # Gradio 6 ignores these on Blocks and wants them on launch(); Gradio 5 has
+    # no way to pass them to launch(), so they stay here. One of the two.
+    block_style = {} if styles_at_launch() else {"theme": theme(), "css": CSS}
 
-    with gr.Blocks(title="Kenyan Faces — LoRA demo", theme=theme, css=CSS) as demo:
+    with gr.Blocks(title="Kenyan Faces — LoRA demo", **block_style) as demo:
         with gr.Row():
             with gr.Column(scale=5, elem_id="title"):
                 gr.Markdown(
@@ -193,13 +219,19 @@ def build_demo():
 
 
 def main() -> None:
+    import gradio as gr
+
     demo = build_demo()
-    demo.queue(max_size=8).launch(
+    options = dict(
         server_name=os.environ.get("HOST", "127.0.0.1"),
         server_port=int(os.environ.get("PORT", "7860")),
         share=os.environ.get("SHARE", "0") == "1",
-        show_api=False,
     )
+    if styles_at_launch():  # Gradio 6: styles moved here, and show_api is gone
+        options.update(theme=theme(), css=CSS)
+
+    print(f"gradio {gr.__version__} · LoRA {LORA_PATH}", flush=True)
+    demo.queue(max_size=8).launch(**options)
 
 
 if __name__ == "__main__":

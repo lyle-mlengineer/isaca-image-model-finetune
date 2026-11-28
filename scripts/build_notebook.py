@@ -751,7 +751,13 @@ Note the ethics accordion. It is not decoration: once a stranger can press
 '''))
 
 cells.append(code(r'''
+import inspect
+
 import gradio as gr
+
+# Gradio 6 moved `css` (and `theme`) from Blocks() to launch(). Older versions
+# have no way to pass them to launch(), so it is one place or the other.
+STYLE_AT_LAUNCH = "css" in inspect.signature(gr.Blocks.launch).parameters
 
 PRESETS = {
     "Window light": "photo of knyface person, a Kenyan face, soft window light, shallow depth of field, 50mm",
@@ -787,7 +793,8 @@ def generate(prompt, negative, steps, cfg, seed, count, size):
     return images
 
 
-with gr.Blocks(title="Kenyan faces — LoRA demo", css=CSS) as demo:
+with gr.Blocks(title="Kenyan faces — LoRA demo",
+               **({} if STYLE_AT_LAUNCH else {"css": CSS})) as demo:
     with gr.Column(elem_id="title"):
         gr.Markdown(
             "# Kenyan faces, by a model you trained\n"
@@ -831,7 +838,12 @@ with gr.Blocks(title="Kenyan faces — LoRA demo", css=CSS) as demo:
     go.click(generate, inputs=[prompt, negative, steps, cfg, seed, count, size],
              outputs=gallery)
 
-demo.launch(share=True, debug=False)
+launch = {"share": True, "debug": False}
+if STYLE_AT_LAUNCH:
+    launch["css"] = CSS
+
+print(f"gradio {gr.__version__}")
+demo.queue().launch(**launch)
 '''))
 
 # ---------------------------------------------------------------- 13
@@ -849,6 +861,8 @@ cells.append(md(r'''
 | `401` on dataset load | not logged in, or token lacks read scope | re-run the login cell |
 | `xformers` import error | version mismatch with torch | drop the flag; SDPA is fine |
 | Loss stuck near 1.0 | learning rate too low, or no gradient | check `--learning_rate=1e-4` |
+| Gallery stays empty after Generate | an exception inside `generate()` | `app/ui.py` raises `gr.Error` with the message; a bare notebook cell prints it to the cell output |
+| `TypeError: launch() got an unexpected keyword argument 'show_api'` | Gradio 6 dropped it | delete the argument; `theme`/`css` also moved to `launch()` |
 | Training is silent for minutes | normal: it compiles, loads, and caches | wait; watch `nvidia-smi` |
 
 ## 11 · Ethics, before you ship
