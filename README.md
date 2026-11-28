@@ -203,8 +203,13 @@ accelerate launch train_dreambooth_lora.py \
   --learning_rate=1e-4 --lr_scheduler=cosine --lr_warmup_steps=50 \
   --max_train_steps=600 --checkpointing_steps=150 \
   --mixed_precision=fp16 --gradient_checkpointing \
-  --use_8bit_adam --rank=16 --seed=42 --report_to=none
+  --use_8bit_adam --rank=16 --seed=42
 ```
+
+No `--report_to=none`. accelerate 1.x dropped `"none"` from the accepted trackers and now
+exits with `Unsupported logging capability: none`. Leave the flag out: the default
+(tensorboard) is never initialised, because the script never calls
+`accelerator.init_trackers()`, so nothing is logged either way.
 
 ### What the important flags do
 
@@ -359,6 +364,7 @@ reused by the handbook. No chart library, no stock imagery, no template.
 | Symptom | Cause | Fix |
 |---|---|---|
 | `exit 1 after 1 min` (Colab notebook) | `accelerate` reports only the child's exit code; the traceback is above it | the notebook writes every run to `/content/train.log` and the next cell names the cause |
+| `Unsupported logging capability: none` | accelerate 1.x dropped `--report_to=none` | delete the flag — nothing is logged either way |
 | `CUDA out of memory` at step 0 | batch, resolution, or a stale runtime | `--resolution 320`, restart the runtime |
 | `UnidentifiedImageError` | non-image files in the data folder | keep the manifest one level up |
 | Faces look waxy | too many steps | load `checkpoint-450` instead of the final weights |

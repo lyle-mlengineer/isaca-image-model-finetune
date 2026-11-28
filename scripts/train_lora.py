@@ -167,7 +167,9 @@ def main() -> int:
         f"--seed={args.seed}",
         f"--checkpointing_steps={args.save_every}",
         "--checkpoints_total_limit=2",
-        "--report_to=none",
+        # No --report_to=none: accelerate 1.x rejects "none" with "Unsupported logging
+        # capability". The default (tensorboard) is never initialised either, because the
+        # script never calls accelerator.init_trackers(), so omitting the flag logs nothing.
     ]
     if args.resume:
         cmd.append(f"--resume_from_checkpoint={args.resume}")

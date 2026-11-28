@@ -1139,8 +1139,14 @@ accelerate launch train_dreambooth_lora.py \
   --learning_rate=1e-4 --lr_scheduler=cosine --lr_warmup_steps=50 \
   --max_train_steps=600 --checkpointing_steps=150 \
   --mixed_precision=fp16 --gradient_checkpointing \
-  --use_8bit_adam --rank=16 --seed=42 --report_to=none
+  --use_8bit_adam --rank=16 --seed=42
 ```
+
+There is no `--report_to=none` here, and adding one is now an error: accelerate 1.x removed
+`"none"` from the accepted trackers and fails at startup with
+`ValueError: Unsupported logging capability: none`. Leaving the flag out logs nothing
+either — the script never calls `accelerator.init_trackers()`, so the default tensorboard
+tracker is never initialised.
 
 ### What happens, in order
 
@@ -1687,7 +1693,7 @@ DPM-Solver++.
 | `--use_8bit_adam` | Smaller optimiser state | You have VRAM to spare |
 | `--rank` | LoRA capacity | Underfitting (up) or memorising (down) |
 | `--seed` | Reproducibility | You want a different run |
-| `--report_to` | Experiment tracker | You want wandb curves |
+| `--report_to` | Experiment tracker | You want wandb curves — and `none` is not a valid value any more |
 
 ## C · Hardware
 

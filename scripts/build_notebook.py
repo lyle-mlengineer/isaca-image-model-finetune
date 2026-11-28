@@ -438,7 +438,11 @@ cmd = [
     "--checkpoints_total_limit=2",
     "--mixed_precision=fp16", "--gradient_checkpointing",
     "--use_8bit_adam", "--allow_tf32",
-    "--rank=16", "--seed=42", "--report_to=none",
+    "--rank=16", "--seed=42",
+    # no --report_to=none: accelerate 1.x dropped "none" from the accepted values and
+    # exits with "Unsupported logging capability: none". Omitting the flag is the same
+    # thing — no tracker is ever initialised, because the script never calls
+    # accelerator.init_trackers().
 ]
 
 print(" ".join(cmd).replace(" --", " \\\n  --"), "\n")
@@ -503,6 +507,8 @@ else:
          "tag than the flags. Re-run the download cell."),
         ("SyntaxError", "The downloaded file is not Python — the URL served an error page. "
          "Re-run the download cell."),
+        ("Unsupported logging capability", "accelerate 1.x no longer accepts `--report_to=none`. "
+         "Delete that flag: with no tracker initialised, nothing is logged anyway."),
         ("import_model_class_from_model_name_or_path", "The base model repo layout is not what the "
          "script expects; check BASE_MODEL is stable-diffusion-v1-5/stable-diffusion-v1-5."),
     ]

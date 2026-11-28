@@ -807,12 +807,15 @@ accelerate launch train_dreambooth_lora.py \\
   --max_train_steps=600 --checkpointing_steps=150 \\
   --mixed_precision=fp16 --gradient_checkpointing \\
   --use_8bit_adam --enable_xformers_memory_efficient_attention \\
-  --rank=16 --seed=42 --report_to=none''',
+  --rank=16 --seed=42''',
         caption="≈ 30 minutes on a free T4 · checkpoint every 150 steps · resume with --resume_from_checkpoint",
         notes=(
             "The training script is a single file. You do not need to clone the repo or install it — you "
             "need the five packages it imports and the file itself, pinned to the same tag as your "
-            "diffusers version. If you use a newer tag, check the argument names: they do change."
+            "diffusers version. If you use a newer tag, check the argument names: they do change. "
+            "The one flag that will bite you is --report_to=none, which every older tutorial shows: "
+            "accelerate 1.x no longer accepts \"none\" and dies at startup with 'Unsupported logging "
+            "capability'. Leave the flag out instead."
         ),
     ),
     # ------------------------------------------------------------------ 42

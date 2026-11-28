@@ -162,7 +162,7 @@ DreamBooth's single-prompt mode is the simplest path. It works well for a domain
 
 ## 41. The exact run, from a clean Colab
 
-The training script is a single file. You do not need to clone the repo or install it — you need the five packages it imports and the file itself, pinned to the same tag as your diffusers version. If you use a newer tag, check the argument names: they do change.
+The training script is a single file. You do not need to clone the repo or install it — you need the five packages it imports and the file itself, pinned to the same tag as your diffusers version. If you use a newer tag, check the argument names: they do change. The one flag that will bite you is --report_to=none, which every older tutorial shows: accelerate 1.x no longer accepts "none" and dies at startup with 'Unsupported logging capability'. Leave the flag out instead.
 
 ## 42. Every dial, and why it is set there
 
