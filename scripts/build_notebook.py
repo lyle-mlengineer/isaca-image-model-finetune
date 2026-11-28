@@ -386,16 +386,42 @@ The dataset's median image is only ~240 × 280, so very little real detail is lo
 '''))
 
 cells.append(code(r'''
-!curl -sO https://raw.githubusercontent.com/huggingface/diffusers/v0.35.1/examples/dreambooth/train_dreambooth_lora.py
-!wc -l train_dreambooth_lora.py && head -12 train_dreambooth_lora.py
+import urllib.request
+from pathlib import Path
+
+URL = ("https://raw.githubusercontent.com/huggingface/diffusers/v0.35.1/"
+       "examples/dreambooth/train_dreambooth_lora.py")
+script = Path("/content/train_dreambooth_lora.py")
+script.write_bytes(urllib.request.urlopen(URL, timeout=60).read())
+text = script.read_text()
+
+# If the tag moves, this URL answers with a 14-byte "404: Not Found" page instead of
+# the script, and accelerate fails a minute later with a SyntaxError. Check, do not hope.
+assert "class DreamBoothDataset" in text and "def main(args)" in text, (
+    f"{URL} did not return the training script")
+print(f"{script} · {len(text.splitlines()):,} lines · tag v0.35.1")
 '''))
 
 cells.append(code(r'''
 import os
 import subprocess
 import time
+from pathlib import Path
 
 OUTPUT = "/content/knyface-lora"
+LOG = Path("/content/train.log")
+
+# The three ways this cell dies in under a minute, caught before it starts.
+data = Path("/content/data/train")
+images = [p for p in data.glob("*") if p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}]
+junk = [p.name for p in data.glob("*") if p.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}]
+assert data.is_dir(), "no /content/data/train — run the prepare cell in section 4 first"
+assert images, "dataset folder is empty — re-run the prepare cell in section 4"
+assert not junk, f"non-image files in the dataset folder: {junk[:5]} — the trainer opens every entry"
+
+import torch
+free, total = torch.cuda.mem_get_info()
+print(f"dataset  {len(images):,} images · gpu {free/1e9:.1f} GB free of {total/1e9:.1f} GB\n")
 
 cmd = [
     "accelerate", "launch",
@@ -416,11 +442,84 @@ cmd = [
 ]
 
 print(" ".join(cmd).replace(" --", " \\\n  --"), "\n")
-env = dict(os.environ, PYTORCH_CUDA_ALLOC_CONF="expandable_segments:True", TOKENIZERS_PARALLELISM="false")
+env = dict(os.environ, PYTORCH_CUDA_ALLOC_CONF="expandable_segments:True",
+           TOKENIZERS_PARALLELISM="false", PYTHONUNBUFFERED="1")
+
+BARS = ("it/s]", "s/it]")   # tqdm updates: written to the log, kept out of the cell
 
 started = time.time()
-result = subprocess.run(cmd, env=env, check=False)
-print(f"\nexit {result.returncode} after {(time.time()-started)/60:.0f} min")
+with LOG.open("w") as log, subprocess.Popen(
+    cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1
+) as proc:
+    for line in proc.stdout:
+        log.write(line)
+        if not any(bar in line for bar in BARS):
+            print(line, end="")
+    status = proc.wait()
+
+print(f"\nexit {status} after {(time.time()-started)/60:.0f} min · full output in {LOG}")
+if status != 0:
+    print("the reason is in the lines above, not in that sentence — run the next cell")
+'''))
+
+cells.append(md(r'''
+### When it says `exit 1`
+
+`accelerate` runs the script as a child process. When the child dies, it reports one line
+— `exit 1 after 1 min` — and the traceback scrolls past above it, mixed in with the
+progress bar. This cell pulls the last of `/content/train.log` out and names the cause, so
+you are not guessing from a single line.
+'''))
+
+cells.append(code(r'''
+from pathlib import Path
+
+log = Path("/content/train.log")
+text = log.read_text(errors="ignore") if log.exists() else ""
+
+if not text:
+    print("no log yet — run the training cell first")
+else:
+    print("last lines of", log, "\n")
+    print("\n".join(text.splitlines()[-25:]))
+
+    KNOWN = [
+        ("CUDA out of memory", "Out of memory. Everything that saves memory is already on; "
+         "restart the runtime first (Runtime → Disconnect and delete runtime), then retry."),
+        ("torch.OutOfMemoryError", "Out of memory — see above."),
+        ("UnidentifiedImageError", "A non-image file sits in /content/data/train. The trainer "
+         "opens every entry in the folder; keep dataset.json one level up."),
+        ("must contain at least one image", "The dataset folder is empty — re-run section 4."),
+        ("does not exist", "A path is wrong, almost always --instance_data_dir. Re-run section 4."),
+        ("GatedRepoError", "The base model needs its licence accepted on the Hub, with this account."),
+        ("401", "Login: re-run the HF token cell. The token needs read access to the base model."),
+        ("LoraConfig.__init__", "peft is older than the script expects: %pip install -U 'peft>=0.13', "
+         "then Runtime → Restart session, then re-run section 1."),
+        ("torchvision::nms", "torch and torchvision are from different builds — usually because "
+         "something pip-installed torch. Restart the runtime and re-run section 1; do not install torch."),
+        ("No module named", "A package is missing, or a pip install is waiting for a restart. "
+         "Runtime → Restart session, re-run section 1."),
+        ("unrecognized arguments", "The local train_dreambooth_lora.py is from a different diffusers "
+         "tag than the flags. Re-run the download cell."),
+        ("SyntaxError", "The downloaded file is not Python — the URL served an error page. "
+         "Re-run the download cell."),
+        ("import_model_class_from_model_name_or_path", "The base model repo layout is not what the "
+         "script expects; check BASE_MODEL is stable-diffusion-v1-5/stable-diffusion-v1-5."),
+    ]
+
+    hits = [message for pattern, message in KNOWN if pattern in text]
+    print("\nDIAGNOSIS")
+    if hits:
+        print("\n".join(f"  · {h}" for h in dict.fromkeys(hits)))
+    else:
+        print("  not a pattern this notebook knows. The last 25 lines above are the real "
+              "error — paste them, not the 'exit 1' line.")
+
+    import accelerate, bitsandbytes, diffusers, peft, torch, torchvision, transformers
+
+    print("\nversions")
+    for module in (torch, torchvision, diffusers, transformers, accelerate, peft, bitsandbytes):
+        print(f"  {module.__name__:<14} {module.__version__}")
 '''))
 
 cells.append(code(r'''
@@ -450,7 +549,8 @@ Work down this list, one lever at a time. Change one thing, re-run, observe.
 
 If it still fails at 384 px with all of the above, the problem is the dataset or the
 script — not the GPU. Read the actual traceback; "CUDA out of memory" and
-"UnidentifiedImageError" are very different failures.
+"UnidentifiedImageError" are very different failures. `/content/train.log` keeps the
+whole run, so nothing is lost when the cell scrolls.
 '''))
 
 # ---------------------------------------------------------------- 10

@@ -358,6 +358,7 @@ reused by the handbook. No chart library, no stock imagery, no template.
 
 | Symptom | Cause | Fix |
 |---|---|---|
+| `exit 1 after 1 min` (Colab notebook) | `accelerate` reports only the child's exit code; the traceback is above it | the notebook writes every run to `/content/train.log` and the next cell names the cause |
 | `CUDA out of memory` at step 0 | batch, resolution, or a stale runtime | `--resolution 320`, restart the runtime |
 | `UnidentifiedImageError` | non-image files in the data folder | keep the manifest one level up |
 | Faces look waxy | too many steps | load `checkpoint-450` instead of the final weights |
