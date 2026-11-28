@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 
 BASE_MODEL = "stable-diffusion-v1-5/stable-diffusion-v1-5"
-SCRIPT_TAG = "v0.35.1"
+SCRIPT_TAG = "v0.42.1"
 SCRIPT_URL = (
     "https://raw.githubusercontent.com/huggingface/diffusers/{tag}/"
     "examples/dreambooth/train_dreambooth_lora.py"
@@ -105,9 +105,10 @@ def main() -> int:
             "Two knobs decide almost everything:\n"
             "  --steps            too low = undercooked, too high = memorised\n"
             "  --rank             capacity of the correction; 16 is plenty for faces\n\n"
-            "The default is 600 steps at 384px: about 30 minutes on a T4, and enough to\n"
-            "learn this dataset. Have more GPU budget? 1200 steps at 512px is the\n"
-            "quality run (about 90 minutes) and buys finer skin texture.\n"
+            "The default is 450 steps at 384px: about 20 minutes of stepping on a T4\n"
+            "(~25 end to end), and enough to learn this dataset. Have more GPU budget?\n"
+            "1200 steps at 512px is the quality run (about 90 minutes) and buys finer\n"
+            "skin texture.\n"
         ),
     )
     ap.add_argument("--dataset", default="data/train", help="folder of images (images only!)")
@@ -117,7 +118,7 @@ def main() -> int:
     ap.add_argument("--base-model", default=BASE_MODEL)
     ap.add_argument("--resolution", type=int, default=384, choices=sorted(VRAM))
     ap.add_argument("--rank", type=int, default=16, help="LoRA rank (default: 16)")
-    ap.add_argument("--steps", type=int, default=600, help="max training steps")
+    ap.add_argument("--steps", type=int, default=450, help="max training steps")
     ap.add_argument("--batch", type=int, default=1)
     ap.add_argument("--grad-accum", type=int, default=4)
     ap.add_argument("--lr", type=float, default=1e-4)
@@ -249,8 +250,8 @@ misrepresent a real person's likeness.
 
 ## Training
 
-LoRA rank 16, 384px, 600 steps, batch 1 × gradient accumulation 4, 8-bit Adam,
-fp16, on a single T4 — about 30 minutes.
+LoRA rank 16, 384px, 450 steps, batch 1 × gradient accumulation 4, 8-bit Adam,
+fp16, on a single T4 — about 20 minutes of stepping.
 """
     (Path(folder) / "README.md").write_text(card)
     api.upload_folder(folder_path=folder, repo_id=repo_id, repo_type="model")

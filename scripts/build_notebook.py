@@ -32,7 +32,7 @@ happened in between.
 
 | | |
 |---|---|
-| **Time** | ~10 min setup + **~30 min training** |
+| **Time** | ~10 min setup + **~25 min training** |
 | **Cost** | £0 on Colab's free T4 |
 | **Data** | [`lyle-mlengineer/kenyan-celeb-faces`](https://huggingface.co/datasets/lyle-mlengineer/kenyan-celeb-faces) — 889 train / 107 val / 117 test |
 | **Base model** | Stable Diffusion 1.5 (CreativeML OpenRAIL-M) |
@@ -81,7 +81,9 @@ cells.append(md(r'''
 
 Colab already ships a CUDA build of torch. **Do not reinstall it** — you will wait
 ten minutes and then discover a version mismatch. We only add the pieces that are
-missing, pinned to a combination that is known to work together.
+missing, pinned exactly to a combination that is known to work together. Exact pins,
+not ranges: the Colab image moves under you, and `accelerate` in particular changed
+what its flags accept between 0.x and 1.x.
 
 `diffusers` is the library; `peft` implements LoRA; `accelerate` launches the
 training loop; `bitsandbytes` provides the 8-bit optimiser; `transformers` supplies
@@ -89,10 +91,11 @@ the CLIP text encoder.
 '''))
 
 cells.append(code(r'''
-%pip install -q "diffusers==0.35.1" "transformers>=4.44,<5" "accelerate>=0.34" "peft>=0.13" "bitsandbytes>=0.43" datasets
+%pip install -q "diffusers==0.42.1" "transformers==5.22.1" "accelerate==1.15.0" "peft==0.21.2" "bitsandbytes==0.50.2" "datasets"
 
-import diffusers, transformers, peft
-print("diffusers", diffusers.__version__, "· transformers", transformers.__version__, "· peft", peft.__version__)
+import accelerate, bitsandbytes, diffusers, peft, transformers
+for module in (diffusers, transformers, accelerate, peft, bitsandbytes):
+    print(f"{module.__name__:<14} {module.__version__}")
 '''))
 
 # ---------------------------------------------------------------- 4
@@ -371,14 +374,16 @@ What the important flags do:
 | `--instance_prompt` | The caption used for every image. This is where the trigger lives. |
 | `--rank=16` | LoRA capacity. 16 is plenty for a domain; 64 starts memorising. |
 | `--gradient_accumulation_steps=4` | Four images per optimiser step → effective batch 4 inside 16 GB. |
-| `--max_train_steps=600` | 600 × 4 = 2400 image passes ≈ 2.7 epochs over 889 images. |
+| `--max_train_steps=450` | 450 × 4 = 1800 image passes ≈ 2.0 epochs over 889 images. |
 | `--use_8bit_adam` | Halves optimiser memory. Non-negotiable on a T4. |
 | `--gradient_checkpointing` | Trades ~30% speed for ~40% less activation memory. |
-| `--checkpointing_steps=150` | Four checkpoints, so you can pick with your eyes, not the loss. |
+| `--checkpointing_steps=150` | Three checkpoints (150/300/450), so you can pick with your eyes, not the loss. |
+| `--report_to=tensorboard` | Inert here: the script never calls `init_trackers`, so nothing is written. Never `none` — accelerate 1.x rejects it. |
 
-**What to expect:** about 30 minutes on the free T4, and a loss that falls fast for
-the first 50 steps, then wobbles between roughly 0.05 and 0.2. Loss on this objective
-is noisy by construction — it is a prediction of random noise. Do not chase it.
+**What to expect:** about 20 minutes of stepping on the free T4 (~25 with model load
+and checkpoint saves), and a loss that falls fast for the first 50 steps, then wobbles
+between roughly 0.05 and 0.2. Loss on this objective is noisy by construction — it is a
+prediction of random noise. Do not chase it.
 
 384 px is the time/quality trade. It costs about 2.7 s per step instead of 4.8 s at
 512, which buys roughly 1.8× more passes over the data inside the same half hour.
@@ -389,7 +394,7 @@ cells.append(code(r'''
 import urllib.request
 from pathlib import Path
 
-URL = ("https://raw.githubusercontent.com/huggingface/diffusers/v0.35.1/"
+URL = ("https://raw.githubusercontent.com/huggingface/diffusers/v0.42.1/"
        "examples/dreambooth/train_dreambooth_lora.py")
 script = Path("/content/train_dreambooth_lora.py")
 script.write_bytes(urllib.request.urlopen(URL, timeout=60).read())
@@ -399,7 +404,7 @@ text = script.read_text()
 # the script, and accelerate fails a minute later with a SyntaxError. Check, do not hope.
 assert "class DreamBoothDataset" in text and "def main(args)" in text, (
     f"{URL} did not return the training script")
-print(f"{script} · {len(text.splitlines()):,} lines · tag v0.35.1")
+print(f"{script} · {len(text.splitlines()):,} lines · tag v0.42.1")
 '''))
 
 cells.append(code(r'''
@@ -434,15 +439,14 @@ cmd = [
     "--resolution=384", "--center_crop",
     "--train_batch_size=1", "--gradient_accumulation_steps=4",
     "--learning_rate=1e-4", "--lr_scheduler=cosine", "--lr_warmup_steps=50",
-    "--max_train_steps=600", "--checkpointing_steps=150",
+    "--max_train_steps=450", "--checkpointing_steps=150",
     "--checkpoints_total_limit=2",
     "--mixed_precision=fp16", "--gradient_checkpointing",
     "--use_8bit_adam", "--allow_tf32",
-    "--rank=16", "--seed=42",
-    # no --report_to=none: accelerate 1.x dropped "none" from the accepted values and
-    # exits with "Unsupported logging capability: none". Omitting the flag is the same
-    # thing — no tracker is ever initialised, because the script never calls
-    # accelerator.init_trackers().
+    "--rank=16", "--seed=42", "--report_to=tensorboard",
+    # tensorboard and not "none": accelerate 1.x dropped "none" and dies at startup with
+    # "Unsupported logging capability". Nothing is written either way — the script never
+    # calls accelerator.init_trackers().
 ]
 
 print(" ".join(cmd).replace(" --", " \\\n  --"), "\n")
@@ -605,7 +609,7 @@ Read the comparison like a critic, not a fan:
 - **Did the skin tone change?** It should have. The dataset is the teacher.
 - **Did the lighting change?** Studio-ish, window light, warm — whatever the data had.
 - **Did the framing change?** Head-and-shoulders is a dataset habit, not a prompt.
-- **Is anything melting?** Hands, ears, jewellery, backgrounds. That is the cost of 600 steps at 384 px.
+- **Is anything melting?** Hands, ears, jewellery, backgrounds. That is the cost of 450 steps at 384 px.
 
 Then try prompts the dataset supports: *studio*, *market at dusk*, *golden hour*,
 *black and white*. If every prompt produces the same photograph, you have trained a
@@ -631,12 +635,14 @@ display(grid(sweep, cols=4, cell=190))
 cells.append(md(r'''
 ### Picking a checkpoint
 
-Every 150 steps the script wrote a folder. The final weights are usually *not* the
-best ones — they are simply the last ones. Load two and compare.
+Every 150 steps the script wrote a folder — 150, 300, 450. `--checkpoints_total_limit=2`
+keeps the last two, so after a full run you have `checkpoint-300`, `checkpoint-450` and the
+final weights. They are different models: the early one is more general, the last one
+knows the dataset best. Load two and compare.
 '''))
 
 cells.append(code(r'''
-for step in (450, 600):
+for step in (300, 450):
     ckpt = f"/content/knyface-lora/checkpoint-{step}"
     if not Path(ckpt).exists():
         print("missing", ckpt)
@@ -703,7 +709,7 @@ without a clear AI-generated label.
 
 ## Training
 
-Rank 16, 384 px, 600 steps, batch 1 × gradient accumulation 4, 8-bit Adam, fp16,
+Rank 16, 384 px, 450 steps, batch 1 × gradient accumulation 4, 8-bit Adam, fp16,
 gradient checkpointing, on a single Tesla T4. Base model: `{BASE_MODEL}`.
 """
 

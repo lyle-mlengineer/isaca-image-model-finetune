@@ -148,7 +148,7 @@ Act five is the recipe. Everything before this was scaffolding for these slides.
 
 Be explicit about the limitations. The dataset is a convenience sample of public figures. It is not a representative sample of Kenya's 50-plus communities. The images are small. And the dataset card has no licence, which matters for anything beyond a personal demo.
 
-## 38. Thirty minutes here saves three hours
+## 38. Twenty minutes here saves three hours
 
 The dataset already has train/validation/test splits, so use them. But note that the splits are random by image, not by identity. A stricter evaluation holds out entire people.
 

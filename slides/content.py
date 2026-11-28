@@ -15,7 +15,7 @@ SLIDES = [
             ("Dataset", "lyle-mlengineer/kenyan-celeb-faces"),
             ("Base model", "Stable Diffusion 1.5"),
             ("Adapter", "LoRA · rank 16"),
-            ("Runtime", "≈ 30 minutes on a T4"),
+            ("Runtime", "≈ 25 minutes on a T4"),
         ],
         images=[
             "../assets/dataset/sample-00.jpg",
@@ -62,7 +62,7 @@ SLIDES = [
             ("1", "GPU", "Tesla T4 · 16 GB", "free Colab tier"),
             ("1,113", "images", "889 train · 107 val · 117 test", "≈ 84 MB total"),
             ("240", "px median", "short side of the source images", "we will upscale to 384"),
-            ("0", "cloud bill", "if you stop the runtime", "≈ 30 min per run"),
+            ("0", "cloud bill", "if you stop the runtime", "≈ 25 min per run"),
         ],
         notes=(
             "The median source image is roughly 239 by 281 pixels. Training at 384 means upscaling. "
@@ -692,7 +692,7 @@ SLIDES = [
         blurb="Now we make it concrete: the dataset, the curation, the exact command, and the six ways it goes wrong.",
         points=[
             ("Prepare", "Audit, crop, deduplicate, caption."),
-            ("Train", "LoRA r=16, 600 steps at 384 px, ≈ 30 minutes."),
+            ("Train", "LoRA r=16, 450 steps at 384 px, ≈ 20 minutes."),
             ("Evaluate", "Sample grids, holdout faces, checkpoint selection."),
         ],
         notes="Act five is the recipe. Everything before this was scaffolding for these slides.",
@@ -730,7 +730,7 @@ SLIDES = [
     dict(
         layout="cards",
         kicker="Curation",
-        title="Thirty minutes here saves three hours",
+        title="Twenty minutes here saves three hours",
         deck="A checklist you can automate in a notebook cell. Run it before you run the GPU.",
         cols=3,
         bigidea="The dataset is the model's only teacher.",
@@ -793,8 +793,8 @@ SLIDES = [
         kicker="The command",
         title="The exact run, from a clean Colab",
         deck="Clone diffusers at a pinned tag, install the training extras, and launch. This is the whole recipe.",
-        code='''pip install diffusers==0.35.1 transformers peft accelerate bitsandbytes
-curl -O https://raw.githubusercontent.com/huggingface/diffusers/v0.35.1/examples/dreambooth/train_dreambooth_lora.py
+        code='''pip install diffusers==0.42.1 transformers==5.22.1 accelerate==1.15.0 peft==0.21.2 bitsandbytes==0.50.2
+curl -O https://raw.githubusercontent.com/huggingface/diffusers/v0.42.1/examples/dreambooth/train_dreambooth_lora.py
 
 accelerate launch train_dreambooth_lora.py \\
   --pretrained_model_name_or_path="stable-diffusion-v1-5/stable-diffusion-v1-5" \\
@@ -804,11 +804,11 @@ accelerate launch train_dreambooth_lora.py \\
   --resolution=384 --center_crop \\
   --train_batch_size=1 --gradient_accumulation_steps=4 \\
   --learning_rate=1e-4 --lr_scheduler=cosine --lr_warmup_steps=50 \\
-  --max_train_steps=600 --checkpointing_steps=150 \\
+  --max_train_steps=450 --checkpointing_steps=150 \\
   --mixed_precision=fp16 --gradient_checkpointing \\
   --use_8bit_adam --enable_xformers_memory_efficient_attention \\
   --rank=16 --seed=42''',
-        caption="≈ 30 minutes on a free T4 · checkpoint every 150 steps · resume with --resume_from_checkpoint",
+        caption="≈ 20 minutes on a free T4 · checkpoint every 150 steps · resume with --resume_from_checkpoint",
         notes=(
             "The training script is a single file. You do not need to clone the repo or install it — you "
             "need the five packages it imports and the file itself, pinned to the same tag as your "
@@ -831,7 +831,7 @@ accelerate launch train_dreambooth_lora.py \\
             ["Learning rate", "1e-4 cosine", "stable for LoRA; decays to zero"],
             ["Warmup", "50 steps", "avoids an early divergence spike"],
             ["Batch × accumulation", "1 × 4", "effective batch 4 inside 16 GB"],
-            ["Max steps", "600", "≈ 2.7 epochs; 900 is safer if you have time"],
+            ["Max steps", "450", "≈ 2.0 epochs; 900 is safer if you have time"],
             ["Precision", "fp16", "T4 has fast fp16; no bf16"],
             ["Optimiser", "AdamW 8-bit", "≈ 25% less optimizer state"],
         ],
@@ -872,7 +872,7 @@ accelerate launch train_dreambooth_lora.py \\
             ("Step 150", "the trigger is weak. Faces are generic. This is normal."),
             ("Step 300", "likeness emerges. Skin tone and lighting start to match the dataset."),
             ("Step 450", "the sweet spot for most runs. Check diversity across seeds."),
-            ("Step 600", "risk of memorisation: the same face, the same composition, every time."),
+            ("past 450", "risk of memorisation: the same face, the same composition, every time."),
         ],
         figure="loss",
         figcap="<b>Figure 26.</b> Loss is a compass, not a destination. Sample grids are the destination.",

@@ -88,7 +88,7 @@ TensorFlow, JAX — is a different syntax for the same five beats.
    repeat.
 
 One pass through the whole dataset is an **epoch**. A single update is a **step**. When you
-read `--max_train_steps=600` in the recipe later, that is 600 repetitions of beats 1–5.
+read `--max_train_steps=450` in the recipe later, that is 450 repetitions of beats 1–5.
 
 ### Three ways to be wrong
 
@@ -775,7 +775,7 @@ of commitment:
 model's idea of "Kenyan" is whatever LAION's captions said it was.
 
 **Adapter fine-tuning (LoRA).** Train a small set of new weights that modify the frozen base
-model. 14 MB, half an hour on a T4, and you keep the original model intact. This is what this
+model. 14 MB, twenty minutes on a T4, and you keep the original model intact. This is what this
 book does.
 
 **Full fine-tuning.** Update every weight. Better ceiling, much higher cost: ~24 GB of VRAM
@@ -871,7 +871,7 @@ learning a handful of photographs. Above 3,000 you get diminishing returns unles
 raise capacity and steps.
 
 This dataset has 889 training images. That is a comfortable middle: enough diversity to learn
-a distribution, small enough to train in half an hour.
+a distribution, small enough to train in twenty minutes.
 
 ### Diversity beats volume
 
@@ -930,7 +930,7 @@ have gone too far.
 
 ### The causes, in order of likelihood
 
-1. **Too many steps** for the dataset size. 2.7 epochs on 889 images is enough; 6.7 is fondly remembered.
+1. **Too many steps** for the dataset size. 2.0 epochs on 889 images is enough; 6.7 is fondly remembered.
 2. **Too high a rank.** Capacity is permission to memorise.
 3. **A duplicated dataset.** Twenty near-identical frames count as twenty examples of one
    photograph. Deduplicate before you train.
@@ -957,10 +957,10 @@ re-derive it for your own hardware.
 | Learning rate | 1e-4 | Standard for LoRA; 1e-3 diverges, 1e-5 crawls. |
 | Schedule | cosine | Decays to zero, which reduces late-training memorisation. |
 | Warmup | 50 steps | Avoids a divergence spike in the first updates. |
-| Max steps | 600 | ≈ 2.7 epochs. 900 is safer if you have the time; 1500 starts memorising. |
+| Max steps | 450 | ≈ 2.0 epochs. 900 is safer if you have the time; 1500 starts memorising. |
 | Precision | fp16 | The T4 has fast fp16 and no usable bf16. |
 | Optimiser | AdamW 8-bit | ~25% less optimiser state for a small quality cost. |
-| Checkpointing | every 150 | Four chances to pick a better model. |
+| Checkpointing | every 150 | Three chances to pick a better model; the last two are kept. |
 
 ### The memory budget
 
@@ -1013,8 +1013,8 @@ What fits and what does not:
 ### Setup, in four commands
 
 ```bash
-pip install diffusers==0.35.1 transformers peft accelerate bitsandbytes
-curl -O https://raw.githubusercontent.com/huggingface/diffusers/v0.35.1/examples/dreambooth/train_dreambooth_lora.py
+pip install diffusers==0.42.1 transformers==5.22.1 accelerate==1.15.0 peft==0.21.2 bitsandbytes==0.50.2
+curl -O https://raw.githubusercontent.com/huggingface/diffusers/v0.42.1/examples/dreambooth/train_dreambooth_lora.py
 huggingface-cli login          # or: hf auth login
 nvidia-smi                     # confirm you actually have the GPU
 ```
@@ -1137,50 +1137,51 @@ accelerate launch train_dreambooth_lora.py \
   --resolution=384 --center_crop \
   --train_batch_size=1 --gradient_accumulation_steps=4 \
   --learning_rate=1e-4 --lr_scheduler=cosine --lr_warmup_steps=50 \
-  --max_train_steps=600 --checkpointing_steps=150 \
+  --max_train_steps=450 --checkpointing_steps=150 \
   --mixed_precision=fp16 --gradient_checkpointing \
-  --use_8bit_adam --rank=16 --seed=42
+  --use_8bit_adam --rank=16 --seed=42 --report_to=tensorboard
 ```
 
-There is no `--report_to=none` here, and adding one is now an error: accelerate 1.x removed
-`"none"` from the accepted trackers and fails at startup with
-`ValueError: Unsupported logging capability: none`. Leaving the flag out logs nothing
-either — the script never calls `accelerator.init_trackers()`, so the default tensorboard
-tracker is never initialised.
+The pins are exact for a reason. Colab's image changes, and `accelerate` changed which
+flags it accepts: `--report_to=tensorboard` is inert (the script never calls
+`accelerator.init_trackers()`, so nothing is written), but `--report_to=none`, which every
+older tutorial shows, now aborts at startup with
+`ValueError: Unsupported logging capability: none`.
 
 ### What happens, in order
 
 1. **Load the base model** (~30 s): 4 GB from the Hub, cached after the first run.
 2. **Load and preprocess images** (~20 s): decode, centre-crop, resize, normalise, cache.
 3. **Warm up the text encoder** (~10 s): encode the caption once, reuse the embeddings for all
-   600 steps. This is why a fixed caption is cheap.
-4. **Train.** This is the half hour. Use it to read a chapter, not to refresh the loss tab.
+   450 steps. This is why a fixed caption is cheap.
+4. **Train.** This is the twenty minutes. Use it to read a chapter, not to refresh the loss tab.
 5. **Save** `pytorch_lora_weights.safetensors` plus the last checkpoints.
 
 ### What you will see
 
 ```
-Step 10/600  loss 0.184
-Step 20/600  loss 0.121
-Step 50/600  loss 0.093
+Step 10/450  loss 0.184
+Step 20/450  loss 0.121
+Step 50/450  loss 0.093
 ...
-Step 600/600  loss 0.087
+Step 450/450  loss 0.087
 ```
 
 The loss falls fast, then plateaus and wobbles. This is normal and, as chapter 15 explained,
 almost meaningless. The number you should watch is the wall-clock time per step: about 2.5–3
 seconds on a T4 at 384 px with checkpointing. If it is 10 seconds, you are on a CPU runtime.
 
-### The half-hour version of this section
+### The twenty-minute version of this section
 
-- 600 steps at 384 px is the default. It takes about 27 minutes of stepping plus load and
-  checkpoint saves — call it half an hour.
-- Checkpoints every 150 give you four models for the price of one. Keep the best, not the last.
-  On this dataset the sweet spot is usually around 450.
+- 450 steps at 384 px is the default. It takes about 20 minutes of stepping plus load and
+  checkpoint saves — call it twenty-five.
+- Checkpoints every 150 give you three models for the price of one (`--checkpoints_total_limit`
+  keeps the last two). Keep the best, not the last. On this dataset the sweet spot is usually
+  around 300–450.
 - If the run dies at step 300, `--resume_from_checkpoint=latest` picks up from the last
   checkpoint without redoing the work.
 - Have 90 minutes? Train at 512 px for 1,200 steps instead. You trade a coffee break for
-  finer skin texture; the likeness is already there at 600.
+  finer skin texture; the likeness is already there at 450.
 
 ## 28 · Read the result
 
@@ -1693,21 +1694,21 @@ DPM-Solver++.
 | `--use_8bit_adam` | Smaller optimiser state | You have VRAM to spare |
 | `--rank` | LoRA capacity | Underfitting (up) or memorising (down) |
 | `--seed` | Reproducibility | You want a different run |
-| `--report_to` | Experiment tracker | You want wandb curves — and `none` is not a valid value any more |
+| `--report_to` | Experiment tracker | You want wandb curves — and `none` is not a valid value any more; `tensorboard` is inert |
 
 ## C · Hardware
 
-| GPU | VRAM | SD 1.5 LoRA @384, 600 steps | SDXL LoRA @1024 |
+| GPU | VRAM | SD 1.5 LoRA @384, 450 steps | SDXL LoRA @1024 |
 |---|---|---|---|
-| T4 | 16 GB | ~30 min | not feasible |
-| L4 | 24 GB | ~20 min | ~3 h, tight |
-| A10G | 24 GB | ~20 min | ~2.5 h |
-| RTX 3090 | 24 GB | ~12 min | ~2 h |
-| RTX 4090 | 24 GB | ~8 min | ~1 h |
-| A100 40GB | 40 GB | ~6 min | ~40 min |
-| M2 Max (MPS) | shared | ~2 h | not practical |
+| T4 | 16 GB | ~25 min | not feasible |
+| L4 | 24 GB | ~15 min | ~3 h, tight |
+| A10G | 24 GB | ~15 min | ~2.5 h |
+| RTX 3090 | 24 GB | ~9 min | ~2 h |
+| RTX 4090 | 24 GB | ~6 min | ~1 h |
+| A100 40GB | 40 GB | ~5 min | ~40 min |
+| M2 Max (MPS) | shared | ~1.5 h | not practical |
 
-Rough figures for 600 steps at 384 px, batch 1 × accumulation 4. Add 30% if you disable
+Rough figures for 450 steps at 384 px, batch 1 × accumulation 4. Add 30% if you disable
 gradient checkpointing; subtract 20% if you raise the batch and use the extra parallelism.
 
 ## D · Prompt cookbook
