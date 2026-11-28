@@ -1,0 +1,62 @@
+[
+  {
+    "file": "sample-00.jpg",
+    "width": 157,
+    "height": 165
+  },
+  {
+    "file": "sample-01.jpg",
+    "width": 250,
+    "height": 244
+  },
+  {
+    "file": "sample-02.jpg",
+    "width": 236,
+    "height": 327
+  },
+  {
+    "file": "sample-03.jpg",
+    "width": 356,
+    "height": 393
+  },
+  {
+    "file": "sample-04.jpg",
+    "width": 229,
+    "height": 300
+  },
+  {
+    "file": "sample-05.jpg",
+    "width": 246,
+    "height": 216
+  },
+  {
+    "file": "sample-06.jpg",
+    "width": 327,
+    "height": 315
+  },
+  {
+    "file": "sample-07.jpg",
+    "width": 224,
+    "height": 281
+  },
+  {
+    "file": "sample-08.jpg",
+    "width": 316,
+    "height": 350
+  },
+  {
+    "file": "sample-09.jpg",
+    "width": 144,
+    "height": 174
+  },
+  {
+    "file": "sample-10.jpg",
+    "width": 272,
+    "height": 301
+  },
+  {
+    "file": "sample-11.jpg",
+    "width": 201,
+    "height": 225
+  }
+]

@@ -1,0 +1,26 @@
+# ---------------------------------------------------------------------------
+# kenyan-faces — fine-tune Stable Diffusion 1.5 with LoRA on a free T4
+#
+# Python 3.10–3.12. On Colab most of this is preinstalled; the pins below are
+# the combination that is known to work with diffusers 0.35.x.
+# ---------------------------------------------------------------------------
+
+# --- core -------------------------------------------------------------------
+torch>=2.4,<2.7
+diffusers==0.35.1
+transformers>=4.44,<5          # diffusers 0.35 does not support transformers 5.x
+accelerate>=0.34,<2
+peft>=0.13
+safetensors>=0.4
+huggingface_hub>=0.25
+datasets>=2.20
+pillow>=10
+numpy>=1.26,<3
+
+# --- training extras --------------------------------------------------------
+bitsandbytes>=0.43 ; platform_system == "Linux"   # 8-bit Adam, halves optimiser VRAM
+# xformers>=0.0.28 ; platform_system == "Linux"   # optional, ~15% faster attention
+
+# --- demo + deployment ------------------------------------------------------
+gradio>=5.0
+modal>=1.0
