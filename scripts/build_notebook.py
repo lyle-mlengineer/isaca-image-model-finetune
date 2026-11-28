@@ -32,7 +32,7 @@ happened in between.
 
 | | |
 |---|---|
-| **Time** | ~15 min setup + ~2 h training |
+| **Time** | ~10 min setup + **~30 min training** |
 | **Cost** | £0 on Colab's free T4 |
 | **Data** | [`lyle-mlengineer/kenyan-celeb-faces`](https://huggingface.co/datasets/lyle-mlengineer/kenyan-celeb-faces) — 889 train / 107 val / 117 test |
 | **Base model** | Stable Diffusion 1.5 (CreativeML OpenRAIL-M) |
@@ -128,8 +128,8 @@ Three questions, in this order:
 
 1. **How many images, and how are they split?** 889 training images is enough for a
    domain LoRA and not enough for a new style from scratch.
-2. **How big are they?** If the median is 240×280, then training at 512 px is an
-   upscale — fine, but it means the model will never invent detail that was not there.
+2. **How big are they?** If the median is 240×280, then training at 384 px is a
+   mild upscale — fine, but it means the model will never invent detail that was not there.
 3. **What is in them?** Studio headshots and street photography produce different
    models. You are about to learn the dataset's habits, not just its faces.
 '''))
@@ -211,7 +211,7 @@ Four things happen here, and each one is a decision you could defend out loud:
 | **Drop tiny images** | Below ~160 px the face is a smudge; the model learns mush. |
 | **Drop extreme crops** | A 3:1 panorama centre-cropped to a square is mostly background. |
 | **Drop near-duplicates** | Twenty frames of the same shot teach the model one photograph. |
-| **Square-crop to 512** | SD 1.5 was trained at 512². Stretching distorts faces; cropping does not. |
+| **Square-crop to 384** | Matches the run's resolution and flatters the source images. Stretching distorts faces; cropping does not. |
 
 The caption is the same for every image: `photo of knyface person, a Kenyan face`.
 `knyface` is the **trigger token** — a rare string the tokenizer splits into
@@ -225,7 +225,7 @@ import json
 from pathlib import Path
 
 SRC_SPLIT = "train"          # never train on validation or test
-SIZE = 512
+SIZE = 384
 MIN_SIDE = 160
 MAX_RATIO = 2.2
 TRIGGER = "knyface"
@@ -371,14 +371,18 @@ What the important flags do:
 | `--instance_prompt` | The caption used for every image. This is where the trigger lives. |
 | `--rank=16` | LoRA capacity. 16 is plenty for a domain; 64 starts memorising. |
 | `--gradient_accumulation_steps=4` | Four images per optimiser step → effective batch 4 inside 16 GB. |
-| `--max_train_steps=1500` | 1500 × 4 = 6000 image passes ≈ 6.7 epochs over 889 images. |
+| `--max_train_steps=600` | 600 × 4 = 2400 image passes ≈ 2.7 epochs over 889 images. |
 | `--use_8bit_adam` | Halves optimiser memory. Non-negotiable on a T4. |
 | `--gradient_checkpointing` | Trades ~30% speed for ~40% less activation memory. |
-| `--checkpointing_steps=300` | Five checkpoints, so you can pick with your eyes, not the loss. |
+| `--checkpointing_steps=150` | Four checkpoints, so you can pick with your eyes, not the loss. |
 
-**What to expect:** a loss that falls fast for the first 100 steps, then wobbles
-between roughly 0.05 and 0.2. Loss on this objective is noisy by construction — it is
-a prediction of random noise. Do not chase it.
+**What to expect:** about 30 minutes on the free T4, and a loss that falls fast for
+the first 50 steps, then wobbles between roughly 0.05 and 0.2. Loss on this objective
+is noisy by construction — it is a prediction of random noise. Do not chase it.
+
+384 px is the time/quality trade. It costs about 2.7 s per step instead of 4.8 s at
+512, which buys roughly 1.8× more passes over the data inside the same half hour.
+The dataset's median image is only ~240 × 280, so very little real detail is lost.
 '''))
 
 cells.append(code(r'''
@@ -401,10 +405,10 @@ cmd = [
     "--instance_data_dir=/content/data/train",
     f"--output_dir={OUTPUT}",
     f"--instance_prompt={CAPTION}",
-    "--resolution=512", "--center_crop",
+    "--resolution=384", "--center_crop",
     "--train_batch_size=1", "--gradient_accumulation_steps=4",
-    "--learning_rate=1e-4", "--lr_scheduler=cosine", "--lr_warmup_steps=100",
-    "--max_train_steps=1500", "--checkpointing_steps=300",
+    "--learning_rate=1e-4", "--lr_scheduler=cosine", "--lr_warmup_steps=50",
+    "--max_train_steps=600", "--checkpointing_steps=150",
     "--checkpoints_total_limit=2",
     "--mixed_precision=fp16", "--gradient_checkpointing",
     "--use_8bit_adam", "--allow_tf32",
@@ -495,11 +499,11 @@ Read the comparison like a critic, not a fan:
 - **Did the skin tone change?** It should have. The dataset is the teacher.
 - **Did the lighting change?** Studio-ish, window light, warm — whatever the data had.
 - **Did the framing change?** Head-and-shoulders is a dataset habit, not a prompt.
-- **Is anything melting?** Hands, ears, jewellery, backgrounds. That is the cost of 1500 steps.
+- **Is anything melting?** Hands, ears, jewellery, backgrounds. That is the cost of 600 steps at 384 px.
 
 Then try prompts the dataset supports: *studio*, *market at dusk*, *golden hour*,
 *black and white*. If every prompt produces the same photograph, you have trained a
-memorisation, not a distribution — go back to a checkpoint at 900 steps.
+memorisation, not a distribution — go back to a checkpoint at 450 steps.
 '''))
 
 cells.append(code(r'''
@@ -521,12 +525,12 @@ display(grid(sweep, cols=4, cell=190))
 cells.append(md(r'''
 ### Picking a checkpoint
 
-Every 300 steps the script wrote a folder. The final weights are usually *not* the
+Every 150 steps the script wrote a folder. The final weights are usually *not* the
 best ones — they are simply the last ones. Load two and compare.
 '''))
 
 cells.append(code(r'''
-for step in (900, 1500):
+for step in (450, 600):
     ckpt = f"/content/knyface-lora/checkpoint-{step}"
     if not Path(ckpt).exists():
         print("missing", ckpt)
@@ -593,7 +597,7 @@ without a clear AI-generated label.
 
 ## Training
 
-Rank 16, 512 px, 1500 steps, batch 1 × gradient accumulation 4, 8-bit Adam, fp16,
+Rank 16, 384 px, 600 steps, batch 1 × gradient accumulation 4, 8-bit Adam, fp16,
 gradient checkpointing, on a single Tesla T4. Base model: `{BASE_MODEL}`.
 """
 
@@ -721,10 +725,10 @@ cells.append(md(r'''
 |---|---|---|
 | `CUDA out of memory` at step 0 | batch, resolution, or a stale runtime | `--resolution=384`, restart runtime |
 | `UnidentifiedImageError` | non-image files in the data folder | keep JSON one level up |
-| Faces look waxy / over-saturated | too many steps | use `checkpoint-900` |
+| Faces look waxy / over-saturated | too many steps | use `checkpoint-450` |
 | Output ignores `knyface` | trigger missing from `--instance_prompt` | it must be in every caption |
 | Every prompt looks identical | overfitting / memorisation | fewer steps, lower rank |
-| Hands and ears are wrong | 512 px, small dataset | crop tighter, or accept it |
+| Hands and ears are wrong | 384 px, small dataset | crop tighter, or accept it |
 | `401` on dataset load | not logged in, or token lacks read scope | re-run the login cell |
 | `xformers` import error | version mismatch with torch | drop the flag; SDPA is fine |
 | Loss stuck near 1.0 | learning rate too low, or no gradient | check `--learning_rate=1e-4` |

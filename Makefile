@@ -26,7 +26,7 @@ setup-dev: setup  ## install runtime + deck/handbook toolchain
 	$(PY) -m pip install -r requirements-dev.txt
 
 data:  ## download, audit, crop and caption the dataset → data/train
-	$(PY) scripts/prepare_dataset.py --out data/train --size 512
+	$(PY) scripts/prepare_dataset.py --out data/train --size 384
 
 train:  ## fine-tune the LoRA → lora/knyface (≈2 h on a T4)
 	$(PY) scripts/train_lora.py --dataset data/train --output lora/knyface

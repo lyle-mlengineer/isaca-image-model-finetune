@@ -15,7 +15,7 @@ SLIDES = [
             ("Dataset", "lyle-mlengineer/kenyan-celeb-faces"),
             ("Base model", "Stable Diffusion 1.5"),
             ("Adapter", "LoRA · rank 16"),
-            ("Runtime", "≈ 2 hours on a T4"),
+            ("Runtime", "≈ 30 minutes on a T4"),
         ],
         images=[
             "../assets/dataset/sample-00.jpg",
@@ -61,11 +61,11 @@ SLIDES = [
         stats=[
             ("1", "GPU", "Tesla T4 · 16 GB", "free Colab tier"),
             ("1,113", "images", "889 train · 107 val · 117 test", "≈ 84 MB total"),
-            ("240", "px median", "short side of the source images", "we will upscale to 512"),
-            ("0", "cloud bill", "if you stop the runtime", "≈ 2 h per run"),
+            ("240", "px median", "short side of the source images", "we will upscale to 384"),
+            ("0", "cloud bill", "if you stop the runtime", "≈ 30 min per run"),
         ],
         notes=(
-            "The median source image is roughly 239 by 281 pixels. Training at 512 means upscaling. "
+            "The median source image is roughly 239 by 281 pixels. Training at 384 means upscaling. "
             "That is a quality ceiling we cannot fully escape; we can only avoid making it worse. "
             "The free T4 also disconnects, so checkpoints matter."
         ),
@@ -692,7 +692,7 @@ SLIDES = [
         blurb="Now we make it concrete: the dataset, the curation, the exact command, and the six ways it goes wrong.",
         points=[
             ("Prepare", "Audit, crop, deduplicate, caption."),
-            ("Train", "LoRA r=16, 1500 steps, ≈ 2 hours."),
+            ("Train", "LoRA r=16, 600 steps at 384 px, ≈ 30 minutes."),
             ("Evaluate", "Sample grids, holdout faces, checkpoint selection."),
         ],
         notes="Act five is the recipe. Everything before this was scaffolding for these slides.",
@@ -751,11 +751,11 @@ SLIDES = [
     dict(
         layout="twocol",
         kicker="Preprocessing",
-        title="Square, 512, consistent",
+        title="Square, 384, consistent",
         deck="Every image goes through the same deterministic pipeline. Consistency is more valuable than the perfect crop.",
         bullets=[
             ("Crop", "centre on the detected face, with ~30% margin. Square aspect ratio."),
-            ("Resize", "512 × 512, Lanczos. SD 1.5 was trained at 512; going higher without training hurts."),
+            ("Resize", "384 × 384, Lanczos. The data is ~240 px; 384 keeps the detail without paying for invented pixels."),
             ("Normalise", "scale to [−1, 1]. The diffusers script handles this; do not double-normalise."),
             ("Do not flip", "horizontal flips break asymmetric features and can harm likeness. Keep them off."),
         ],
@@ -801,14 +801,14 @@ accelerate launch train_dreambooth_lora.py \\
   --instance_data_dir="/content/data/train" \\
   --output_dir="/content/knyface-lora" \\
   --instance_prompt="photo of knyface person, a Kenyan face" \\
-  --resolution=512 --center_crop \\
+  --resolution=384 --center_crop \\
   --train_batch_size=1 --gradient_accumulation_steps=4 \\
-  --learning_rate=1e-4 --lr_scheduler=cosine --lr_warmup_steps=100 \\
-  --max_train_steps=1500 --checkpointing_steps=300 \\
+  --learning_rate=1e-4 --lr_scheduler=cosine --lr_warmup_steps=50 \\
+  --max_train_steps=600 --checkpointing_steps=150 \\
   --mixed_precision=fp16 --gradient_checkpointing \\
   --use_8bit_adam --enable_xformers_memory_efficient_attention \\
   --rank=16 --seed=42 --report_to=none''',
-        caption="≈ 2 hours on a free T4 · checkpoint every 300 steps · resume with --resume_from_checkpoint",
+        caption="≈ 30 minutes on a free T4 · checkpoint every 150 steps · resume with --resume_from_checkpoint",
         notes=(
             "The training script is a single file. You do not need to clone the repo or install it — you "
             "need the five packages it imports and the file itself, pinned to the same tag as your "
@@ -823,12 +823,12 @@ accelerate launch train_dreambooth_lora.py \\
         deck="These are not magic numbers. Each one is a response to the T4's memory and the dataset's size.",
         headers=["Setting", "Value", "Why"],
         rows=[
-            ["Resolution", "512", "SD 1.5 native; matches the T4 budget"],
+            ["Resolution", "384", "2.7 s/step; the source images are only ~240 px"],
             ["LoRA rank / alpha", "16 / 16", "enough capacity for a domain, 14 MB file"],
             ["Learning rate", "1e-4 cosine", "stable for LoRA; decays to zero"],
-            ["Warmup", "100 steps", "avoids an early divergence spike"],
+            ["Warmup", "50 steps", "avoids an early divergence spike"],
             ["Batch × accumulation", "1 × 4", "effective batch 4 inside 16 GB"],
-            ["Max steps", "1500", "≈ 7 epochs over 889 images"],
+            ["Max steps", "600", "≈ 2.7 epochs; 900 is safer if you have time"],
             ["Precision", "fp16", "T4 has fast fp16; no bf16"],
             ["Optimiser", "AdamW 8-bit", "≈ 25% less optimizer state"],
         ],
@@ -864,12 +864,12 @@ accelerate launch train_dreambooth_lora.py \\
         layout="twocol",
         kicker="Monitoring",
         title="Watch the samples, not the loss",
-        deck="Every 250 steps, generate the same four prompts with the same seed. The grid is your real dashboard.",
+        deck="Every 150 steps, generate the same four prompts with the same seed. The grid is your real dashboard.",
         bullets=[
-            ("Step 250", "the trigger is weak. Faces are generic. This is normal."),
-            ("Step 750", "likeness emerges. Skin texture and lighting start to match the dataset."),
-            ("Step 1200", "the sweet spot for most runs. Check diversity across seeds."),
-            ("Step 1800+", "risk of memorisation: the same face, the same composition, every time."),
+            ("Step 150", "the trigger is weak. Faces are generic. This is normal."),
+            ("Step 300", "likeness emerges. Skin tone and lighting start to match the dataset."),
+            ("Step 450", "the sweet spot for most runs. Check diversity across seeds."),
+            ("Step 600", "risk of memorisation: the same face, the same composition, every time."),
         ],
         figure="loss",
         figcap="<b>Figure 26.</b> Loss is a compass, not a destination. Sample grids are the destination.",

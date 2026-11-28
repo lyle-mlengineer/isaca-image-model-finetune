@@ -94,7 +94,7 @@ def main() -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "Example:\n"
-            "  python scripts/prepare_dataset.py --out data/train --size 512\n\n"
+            "  python scripts/prepare_dataset.py --out data/train --size 384\n\n"
             "The output folder contains images only. A model-ready folder must not\n"
             "contain .json or .txt files: the training script tries to open every\n"
             "file it finds.\n"
@@ -103,7 +103,7 @@ def main() -> int:
     ap.add_argument("--source", default=DATASET, help="HF dataset id (default: %(default)s)")
     ap.add_argument("--split", default="train", help="train | validation | test (default: train)")
     ap.add_argument("--out", default="data/train", help="output folder for images")
-    ap.add_argument("--size", type=int, default=512, help="output square size (default: 512)")
+    ap.add_argument("--size", type=int, default=384, help="output square size (default: 384)")
     ap.add_argument("--min-side", type=int, default=160, help="reject images smaller than this")
     ap.add_argument("--max-ratio", type=float, default=2.2, help="reject aspect ratios above this")
     ap.add_argument("--limit", type=int, default=0, help="stop after N source images (smoke test)")

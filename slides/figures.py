@@ -744,8 +744,8 @@ def loss() -> str:
     ox, oy, w, h = 56, 34, 530, 190
     b.append(line(ox, oy, ox, oy + h, LINE, 1))
     b.append(line(ox, oy + h, ox + w, oy + h, LINE, 1))
-    for i, t in enumerate([0, 500, 1000, 1500, 2000]):
-        x = ox + t / 2000 * w
+    for i, t in enumerate([0, 150, 300, 450, 600]):
+        x = ox + t / 600 * w
         b.append(txt(x, oy + h + 18, str(t), 9, MUTED, 400, "middle", "JetBrains Mono, monospace"))
     for v in [0, 0.1, 0.2]:
         y = oy + h - v / 0.25 * h
@@ -754,18 +754,18 @@ def loss() -> str:
     def curve(fn, col, dash=None):
         pts = []
         for i in range(81):
-            t = i / 80 * 2000
+            t = i / 80 * 600
             v = fn(t)
-            pts.append(f"{ox + t/2000*w:.1f},{oy + h - v/0.25*h:.1f}")
+            pts.append(f"{ox + t/600*w:.1f},{oy + h - v/0.25*h:.1f}")
         d = f' stroke-dasharray="{dash}"' if dash else ""
         return f'<polyline points="{" ".join(pts)}" fill="none" stroke="{col}" stroke-width="2.2"{d}/>'
-    train = lambda t: 0.012 + 0.20 * math.exp(-t / 420)
-    val = lambda t: 0.018 + 0.19 * math.exp(-t / 520) + max(0, (t - 1150) / 850) ** 2 * 0.10
+    train = lambda t: 0.012 + 0.20 * math.exp(-t / 125)
+    val = lambda t: 0.018 + 0.19 * math.exp(-t / 150) + max(0, (t - 390) / 210) ** 2 * 0.09
     b.append(curve(train, JADE))
     b.append(curve(val, TERRA))
     b.append(txt(ox + w - 8, oy + 18, "train", 9.5, JADE, 600, "end", "JetBrains Mono, monospace"))
     b.append(txt(ox + w - 8, oy + 34, "validation", 9.5, TERRA, 600, "end", "JetBrains Mono, monospace"))
-    bx = ox + 1150 / 2000 * w
+    bx = ox + 450 / 600 * w
     b.append(line(bx, oy, bx, oy + h, OCHRE, 1.2, "4 4"))
     b.append(txt(bx + 8, oy + 14, "stop here", 9.5, OCHRE, 600, "start", "JetBrains Mono, monospace"))
     b.append(txt(20, 270, "The validation loss turns up while training loss keeps falling: the model is memorising.", 10.5, MUTED))

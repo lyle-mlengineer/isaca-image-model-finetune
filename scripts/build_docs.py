@@ -198,7 +198,8 @@ figure {{ margin: 5mm 0 6mm; page-break-inside: avoid; }}
 figure img {{ width:100%; border:1px solid {LINE}; background:{PAPER}; }}
 figcaption {{ font-size:8.2pt; color:{MUTED}; margin-top:2mm; line-height:1.45; }}
 .table-wrap {{ margin: 0 0 5mm; page-break-inside: avoid; }}
-table {{ width:100%; border-collapse: collapse; font-size:8.8pt; }}
+table {{ width:100%; border-collapse: collapse; font-size:8.8pt; hyphens: manual; }}
+figcaption, pre, .toc {{ hyphens: manual; }}
 thead th {{ background:{INK}; color:{BONE}; text-align:left; font-weight:500;
             padding:2.2mm 2.6mm; font-size:8pt; letter-spacing:.04em; }}
 tbody td {{ padding: 2mm 2.6mm; border-bottom:1px solid {LINE}; vertical-align:top; }}

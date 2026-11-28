@@ -10,7 +10,7 @@ Set expectations: the goal is not a state-of-the-art model. It is a complete, re
 
 ## 03. Design is the art of working within limits
 
-The median source image is roughly 239 by 281 pixels. Training at 512 means upscaling. That is a quality ceiling we cannot fully escape; we can only avoid making it worse. The free T4 also disconnects, so checkpoints matter.
+The median source image is roughly 239 by 281 pixels. Training at 384 means upscaling. That is a quality ceiling we cannot fully escape; we can only avoid making it worse. The free T4 also disconnects, so checkpoints matter.
 
 ## 04. Six acts, one through-line
 
@@ -152,7 +152,7 @@ Be explicit about the limitations. The dataset is a convenience sample of public
 
 The dataset already has train/validation/test splits, so use them. But note that the splits are random by image, not by identity. A stricter evaluation holds out entire people.
 
-## 39. Square, 512, consistent
+## 39. Square, 384, consistent
 
 If your sources are below 300 px, Real-ESRGAN 2× before cropping gives the model more high-frequency detail to learn. It is hallucinated detail, but it is better than blur. Be honest about that trade-off.
 

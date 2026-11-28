@@ -88,7 +88,7 @@ TensorFlow, JAX — is a different syntax for the same five beats.
    repeat.
 
 One pass through the whole dataset is an **epoch**. A single update is a **step**. When you
-read `--max_train_steps=1500` in the recipe later, that is 1,500 repetitions of beats 1–5.
+read `--max_train_steps=600` in the recipe later, that is 600 repetitions of beats 1–5.
 
 ### Three ways to be wrong
 
@@ -775,7 +775,7 @@ of commitment:
 model's idea of "Kenyan" is whatever LAION's captions said it was.
 
 **Adapter fine-tuning (LoRA).** Train a small set of new weights that modify the frozen base
-model. 14 MB, two hours on a T4, and you keep the original model intact. This is what this
+model. 14 MB, half an hour on a T4, and you keep the original model intact. This is what this
 book does.
 
 **Full fine-tuning.** Update every weight. Better ceiling, much higher cost: ~24 GB of VRAM
@@ -871,7 +871,7 @@ learning a handful of photographs. Above 3,000 you get diminishing returns unles
 raise capacity and steps.
 
 This dataset has 889 training images. That is a comfortable middle: enough diversity to learn
-a distribution, small enough to train in two hours.
+a distribution, small enough to train in half an hour.
 
 ### Diversity beats volume
 
@@ -930,7 +930,7 @@ have gone too far.
 
 ### The causes, in order of likelihood
 
-1. **Too many steps** for the dataset size. 6.7 epochs on 889 images is already generous.
+1. **Too many steps** for the dataset size. 2.7 epochs on 889 images is enough; 6.7 is fondly remembered.
 2. **Too high a rank.** Capacity is permission to memorise.
 3. **A duplicated dataset.** Twenty near-identical frames count as twenty examples of one
    photograph. Deduplicate before you train.
@@ -939,8 +939,8 @@ have gone too far.
 
 ### The fix is almost always "fewer steps"
 
-Not a different learning rate, not a new scheduler. Load `checkpoint-900` instead of the final
-weights and compare. This is why the recipe checkpoints every 300 steps: the best model is
+Not a different learning rate, not a new scheduler. Load `checkpoint-450` instead of the final
+weights and compare. This is why the recipe checkpoints every 150 steps: the best model is
 often not the last one.
 
 ## 23 · The hyperparameter budget
@@ -950,34 +950,34 @@ re-derive it for your own hardware.
 
 | Setting | Value | Reasoning |
 |---|---|---|
-| Resolution | 512 | SD 1.5 native. 768 needs ~2× memory; 384 loses detail. |
+| Resolution | 384 | 2.7 s/step vs 4.8 s at 512. The data is only ~240 × 280, so 384 is already an upscale. |
 | Rank | 16 | Domain-scale capacity, 14 MB file. |
-| Batch size | 1 | 512² activations are large; 1 fits with room to spare. |
+| Batch size | 1 | 384² activations are modest; batch 2 also fits, batch 1 keeps the memory headroom. |
 | Gradient accumulation | 4 | Effective batch 4 without the memory cost. |
 | Learning rate | 1e-4 | Standard for LoRA; 1e-3 diverges, 1e-5 crawls. |
 | Schedule | cosine | Decays to zero, which reduces late-training memorisation. |
-| Warmup | 100 steps | Avoids a divergence spike in the first few hundred updates. |
-| Max steps | 1500 | ≈ 6.7 epochs. 1000 is conservative; 2000 is risky. |
+| Warmup | 50 steps | Avoids a divergence spike in the first updates. |
+| Max steps | 600 | ≈ 2.7 epochs. 900 is safer if you have the time; 1500 starts memorising. |
 | Precision | fp16 | The T4 has fast fp16 and no usable bf16. |
 | Optimiser | AdamW 8-bit | ~25% less optimiser state for a small quality cost. |
-| Checkpointing | every 300 | Five chances to pick a better model. |
+| Checkpointing | every 150 | Four chances to pick a better model. |
 
 ### The memory budget
 
-On a 16 GB T4, at 512 px, batch 1, rank 16:
+On a 16 GB T4, at 384 px, batch 1, rank 16:
 
 | Component | Approximate VRAM |
 |---|---|
 | Frozen U-Net weights (fp16) | 1.7 GB |
 | Frozen text encoder + VAE | 0.4 GB |
-| Activations (with checkpointing) | 3.0 GB |
+| Activations (with checkpointing) | 1.7 GB |
 | Gradients for LoRA params | 0.1 GB |
 | 8-bit Adam state | 0.1 GB |
 | CUDA context and fragmentation | 1.5 GB |
-| **Total** | **~7–8 GB** |
+| **Total** | **~5.5–6.5 GB** |
 
-That leaves 7 GB of headroom, which is why the same recipe survives a batch size of 2 and why
-resolution, not batch size, is the first thing to cut when it does not.
+That leaves roughly 10 GB of headroom, which is why the same recipe survives a batch size of 2
+and why resolution, not batch size, is the first thing to cut when it does not.
 
 > **Why not just use a bigger GPU?** You can, and for SDXL you must. But the point of this
 > book is that the constraint is not the barrier. A T4 is enough to learn the whole pipeline,
@@ -998,13 +998,14 @@ project is free.
 
 ![Figure 1 · The memory budget of the run: frozen weights, activations, optimiser state, and the headroom that makes batch 4 possible.](../assets/figures/vram.png)
 
-What fits and what does not, at 512 px:
+What fits and what does not:
 
 | Configuration | VRAM | Fits a T4? |
 |---|---|---|
 | SD 1.5 inference, fp16 | ~4 GB | yes, easily |
-| LoRA r=16, batch 1, checkpointing, 8-bit Adam | ~7–8 GB | yes, with headroom |
-| LoRA r=16, batch 2 | ~9–10 GB | yes |
+| LoRA r=16, 384 px, batch 1, checkpointing, 8-bit Adam | ~6 GB | yes, with headroom |
+| LoRA r=16, 512 px, batch 1, checkpointing, 8-bit Adam | ~7–8 GB | yes |
+| LoRA r=16, 512 px, batch 2 | ~9–10 GB | yes |
 | LoRA r=16, batch 8 | ~20 GB | no |
 | Full fine-tune, fp16 | ~24 GB | no |
 | SDXL LoRA at 1024 | ~24 GB | no |
@@ -1030,7 +1031,7 @@ Three notes that save an hour each:
 ### Where to put things
 
 ```
-/content/data/train/          # 889 (minus rejects) 512px JPEGs — images only
+/content/data/train/          # 889 (minus rejects) 384px JPEGs — images only
 /content/data/dataset.json    # the manifest, one level up
 /content/knyface-lora/        # output: checkpoints + final adapter
 /content/baseline-42.png      # before images, so you can prove it worked
@@ -1054,9 +1055,10 @@ Then look at it before you trust it. The audit answers four questions:
 
 **How many?** 889 train, 107 validation, 117 test. Train on train. Never on the others.
 
-**How big?** Median 239 × 281. That means training at 512 is an upscale by roughly 2×, and the
-model will not invent detail that was never captured. Faces will be soft at 512 in a way that
-faces from a 4K dataset would not be. That is a property of the data, not a bug in your recipe.
+**How big?** Median 239 × 281. That means training at 384 is still an upscale by roughly
+1.6×, and the model will not invent detail that was never captured. Faces will be soft in a
+way that faces from a 4K dataset would not be. That is a property of the data, not a bug in
+your recipe — and it is the reason 384 px is enough for this run.
 
 **What is in them?** Mostly head-and-shoulders portraits, mostly good lighting, mostly
 Nairobi-adjacent. The model will learn that as the definition of "Kenyan face". If the dataset
@@ -1081,7 +1083,7 @@ than any hyperparameter.
 
 ### Cropping, and the caption
 
-Centre-crop to a square, then resize to 512 with a Lanczos filter. Do not stretch.
+Centre-crop to a square, then resize to 384 with a Lanczos filter. Do not stretch.
 
 The caption is one line, applied to every image:
 
@@ -1132,10 +1134,10 @@ accelerate launch train_dreambooth_lora.py \
   --instance_data_dir="/content/data/train" \
   --output_dir="/content/knyface-lora" \
   --instance_prompt="photo of knyface person, a Kenyan face" \
-  --resolution=512 --center_crop \
+  --resolution=384 --center_crop \
   --train_batch_size=1 --gradient_accumulation_steps=4 \
-  --learning_rate=1e-4 --lr_scheduler=cosine --lr_warmup_steps=100 \
-  --max_train_steps=1500 --checkpointing_steps=300 \
+  --learning_rate=1e-4 --lr_scheduler=cosine --lr_warmup_steps=50 \
+  --max_train_steps=600 --checkpointing_steps=150 \
   --mixed_precision=fp16 --gradient_checkpointing \
   --use_8bit_adam --rank=16 --seed=42 --report_to=none
 ```
@@ -1145,30 +1147,34 @@ accelerate launch train_dreambooth_lora.py \
 1. **Load the base model** (~30 s): 4 GB from the Hub, cached after the first run.
 2. **Load and preprocess images** (~20 s): decode, centre-crop, resize, normalise, cache.
 3. **Warm up the text encoder** (~10 s): encode the caption once, reuse the embeddings for all
-   1,500 steps. This is why a fixed caption is cheap.
-4. **Train.** This is the two hours.
+   600 steps. This is why a fixed caption is cheap.
+4. **Train.** This is the half hour. Use it to read a chapter, not to refresh the loss tab.
 5. **Save** `pytorch_lora_weights.safetensors` plus the last checkpoints.
 
 ### What you will see
 
 ```
-Step 10/1500  loss 0.184
-Step 20/1500  loss 0.121
-Step 50/1500  loss 0.093
+Step 10/600  loss 0.184
+Step 20/600  loss 0.121
+Step 50/600  loss 0.093
 ...
-Step 1500/1500  loss 0.087
+Step 600/600  loss 0.087
 ```
 
 The loss falls fast, then plateaus and wobbles. This is normal and, as chapter 15 explained,
-almost meaningless. The number you should watch is the wall-clock time per step: about 1.3–1.6
-seconds on a T4 at 512 px with checkpointing. If it is 10 seconds, you are on a CPU runtime.
+almost meaningless. The number you should watch is the wall-clock time per step: about 2.5–3
+seconds on a T4 at 384 px with checkpointing. If it is 10 seconds, you are on a CPU runtime.
 
-### The three-hour version of this section
+### The half-hour version of this section
 
-- 1,000 steps is conservative and safe. 1,500 is the default. 2,000 starts memorising.
-- Checkpoints every 300 give you five models for the price of one. Keep the best, not the last.
-- If the run dies at step 900, `--resume_from_checkpoint=latest` picks up from the last
+- 600 steps at 384 px is the default. It takes about 27 minutes of stepping plus load and
+  checkpoint saves — call it half an hour.
+- Checkpoints every 150 give you four models for the price of one. Keep the best, not the last.
+  On this dataset the sweet spot is usually around 450.
+- If the run dies at step 300, `--resume_from_checkpoint=latest` picks up from the last
   checkpoint without redoing the work.
+- Have 90 minutes? Train at 512 px for 1,200 steps instead. You trade a coffee break for
+  finer skin texture; the likeness is already there at 600.
 
 ## 28 · Read the result
 
@@ -1685,18 +1691,18 @@ DPM-Solver++.
 
 ## C · Hardware
 
-| GPU | VRAM | SD 1.5 LoRA @512 | SDXL LoRA @1024 |
+| GPU | VRAM | SD 1.5 LoRA @384, 600 steps | SDXL LoRA @1024 |
 |---|---|---|---|
-| T4 | 16 GB | ~2 h | not feasible |
-| L4 | 24 GB | ~1 h | ~3 h, tight |
-| A10G | 24 GB | ~1 h | ~2.5 h |
-| RTX 3090 | 24 GB | ~40 min | ~2 h |
-| RTX 4090 | 24 GB | ~25 min | ~1 h |
-| A100 40GB | 40 GB | ~20 min | ~40 min |
-| M2 Max (MPS) | shared | ~4 h | not practical |
+| T4 | 16 GB | ~30 min | not feasible |
+| L4 | 24 GB | ~20 min | ~3 h, tight |
+| A10G | 24 GB | ~20 min | ~2.5 h |
+| RTX 3090 | 24 GB | ~12 min | ~2 h |
+| RTX 4090 | 24 GB | ~8 min | ~1 h |
+| A100 40GB | 40 GB | ~6 min | ~40 min |
+| M2 Max (MPS) | shared | ~2 h | not practical |
 
-Rough figures for 1,500 steps, batch 1 × accumulation 4. Add 30% if you disable gradient
-checkpointing; subtract 20% if you raise the batch and use the extra parallelism.
+Rough figures for 600 steps at 384 px, batch 1 × accumulation 4. Add 30% if you disable
+gradient checkpointing; subtract 20% if you raise the batch and use the extra parallelism.
 
 ## D · Prompt cookbook
 

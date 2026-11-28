@@ -221,3 +221,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# vendored copy of the diffusers DreamBooth script (fetched on demand)
+scripts/.vendor/

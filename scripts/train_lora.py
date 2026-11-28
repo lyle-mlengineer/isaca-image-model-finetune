@@ -35,6 +35,8 @@ VENDOR = Path(__file__).resolve().parent / ".vendor"
 
 # Rough, measured on a T4 with batch 1, rank 16, 8-bit Adam, checkpointing on.
 VRAM = {384: "≈ 6.2 GB", 512: "≈ 7.8 GB", 640: "≈ 10.5 GB", 768: "≈ 13.8 GB"}
+# Seconds per optimiser step on the same T4, batch 1. Used only for the estimate.
+SECONDS = {384: 2.7, 512: 4.8, 640: 7.2, 768: 9.5}
 
 
 def fetch_script(tag: str) -> Path:
@@ -101,9 +103,11 @@ def main() -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "Two knobs decide almost everything:\n"
-            "  --max-train-steps  too low = undercooked, too high = memorised\n"
+            "  --steps            too low = undercooked, too high = memorised\n"
             "  --rank             capacity of the correction; 16 is plenty for faces\n\n"
-            "A good first run is 1500 steps at 512px, which is about 2 hours on a T4.\n"
+            "The default is 600 steps at 384px: about 30 minutes on a T4, and enough to\n"
+            "learn this dataset. Have more GPU budget? 1200 steps at 512px is the\n"
+            "quality run (about 90 minutes) and buys finer skin texture.\n"
         ),
     )
     ap.add_argument("--dataset", default="data/train", help="folder of images (images only!)")
@@ -111,15 +115,15 @@ def main() -> int:
     ap.add_argument("--trigger", default="knyface", help="rare token that means 'our faces'")
     ap.add_argument("--prompt", default=None, help="full instance prompt (overrides --trigger)")
     ap.add_argument("--base-model", default=BASE_MODEL)
-    ap.add_argument("--resolution", type=int, default=512, choices=sorted(VRAM))
+    ap.add_argument("--resolution", type=int, default=384, choices=sorted(VRAM))
     ap.add_argument("--rank", type=int, default=16, help="LoRA rank (default: 16)")
-    ap.add_argument("--steps", type=int, default=1500, help="max training steps")
+    ap.add_argument("--steps", type=int, default=600, help="max training steps")
     ap.add_argument("--batch", type=int, default=1)
     ap.add_argument("--grad-accum", type=int, default=4)
     ap.add_argument("--lr", type=float, default=1e-4)
-    ap.add_argument("--warmup", type=int, default=100, help="LR warmup steps")
+    ap.add_argument("--warmup", type=int, default=50, help="LR warmup steps")
     ap.add_argument("--seed", type=int, default=42)
-    ap.add_argument("--save-every", type=int, default=300, help="checkpoint interval")
+    ap.add_argument("--save-every", type=int, default=150, help="checkpoint interval")
     ap.add_argument("--resume", nargs="?", const="latest", default=None,
                     help="resume from a checkpoint ('latest' or a step number)")
     ap.add_argument("--no-xformers", action="store_true", help="disable memory-efficient attention")
@@ -177,7 +181,9 @@ def main() -> int:
             print("note: xformers not installed, continuing without it")
 
     epochs = args.steps * args.batch * args.grad_accum / max(1, n)
+    minutes = args.steps * SECONDS.get(args.resolution, 5.0) * args.batch / 60
     print(f"steps      {args.steps:,}  ≈ {epochs:.1f} epochs over {n:,} images")
+    print(f"time       ≈ {minutes:.0f} min on a T4 at {args.resolution}px (batch {args.batch})")
     print(f"prompt     {prompt!r}")
     print(f"output     {args.output}")
     print("\ncommand\n  " + " \\\n    ".join(cmd) + "\n")
@@ -191,7 +197,7 @@ def main() -> int:
         subprocess.run(cmd, check=True, env=env)
     except subprocess.CalledProcessError as exc:
         print(f"\ntraining failed with exit code {exc.returncode}", file=sys.stderr)
-        print("the two usual causes: CUDA OOM (try --resolution 384) and a bad dataset path",
+        print("the two usual causes: CUDA OOM (try a smaller --resolution) and a bad dataset path",
               file=sys.stderr)
         return exc.returncode
     except KeyboardInterrupt:
@@ -241,7 +247,8 @@ misrepresent a real person's likeness.
 
 ## Training
 
-LoRA rank 16, 512px, 1500 steps, batch 1, 8-bit Adam, fp16, on a single T4.
+LoRA rank 16, 384px, 600 steps, batch 1 × gradient accumulation 4, 8-bit Adam,
+fp16, on a single T4 — about 30 minutes.
 """
     (Path(folder) / "README.md").write_text(card)
     api.upload_folder(folder_path=folder, repo_id=repo_id, repo_type="model")
