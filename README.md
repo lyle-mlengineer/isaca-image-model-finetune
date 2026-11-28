@@ -190,7 +190,8 @@ It prints the exact `accelerate` command it runs, so you can copy it and leave. 
 ### The raw command
 
 ```bash
-pip install diffusers==0.42.1 transformers==5.22.1 accelerate==1.15.0 peft==0.21.2 bitsandbytes==0.50.2
+pip install diffusers==0.42.1 transformers==5.22.1 accelerate==1.15.0 peft==0.21.2 \
+  bitsandbytes==0.50.2 "torchao>=0.16.0"
 curl -O https://raw.githubusercontent.com/huggingface/diffusers/v0.42.1/examples/dreambooth/train_dreambooth_lora.py
 
 accelerate launch train_dreambooth_lora.py \
@@ -208,7 +209,10 @@ accelerate launch train_dreambooth_lora.py \
 
 The `pip install` line is pinned exactly, not with ranges: Colab's image moves under you.
 The training script must come from the same tag as the library, because it calls
-`check_min_version()` on itself.
+`check_min_version()` on itself. `torchao` is the exception — a floor, not a pin,
+because nothing in this run needs it: diffusers declares it as an optional extra
+(`>=0.15.0`) and probes for it at import time, so a current copy is one less way to
+fail.
 
 `--report_to=tensorboard` is inert here — the script never calls
 `accelerator.init_trackers()`, so nothing is written. Do not use `--report_to=none`,

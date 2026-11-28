@@ -1013,7 +1013,8 @@ What fits and what does not:
 ### Setup, in four commands
 
 ```bash
-pip install diffusers==0.42.1 transformers==5.22.1 accelerate==1.15.0 peft==0.21.2 bitsandbytes==0.50.2
+pip install diffusers==0.42.1 transformers==5.22.1 accelerate==1.15.0 peft==0.21.2 \
+  bitsandbytes==0.50.2 "torchao>=0.16.0"
 curl -O https://raw.githubusercontent.com/huggingface/diffusers/v0.42.1/examples/dreambooth/train_dreambooth_lora.py
 huggingface-cli login          # or: hf auth login
 nvidia-smi                     # confirm you actually have the GPU
@@ -1147,6 +1148,11 @@ flags it accepts: `--report_to=tensorboard` is inert (the script never calls
 `accelerator.init_trackers()`, so nothing is written), but `--report_to=none`, which every
 older tutorial shows, now aborts at startup with
 `ValueError: Unsupported logging capability: none`.
+
+`torchao` is the one floor rather than a pin. Nothing in this run needs it — diffusers
+declares it as an optional extra (`>=0.15.0`) and its import utilities probe for the
+package — so installing a current copy removes one way to fail at import time without
+committing to a version that may not have a wheel for the GPU you get.
 
 ### What happens, in order
 

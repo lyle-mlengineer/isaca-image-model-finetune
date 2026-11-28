@@ -1160,14 +1160,15 @@ table.t td .mid { color:var(--ochre); font-weight:600; }
     <div class="kicker">The command</div>
     <h1 class="title">The exact run, from a clean Colab</h1>
     <p class="deck">Clone diffusers at a pinned tag, install the training extras, and launch. This is the whole recipe.</p>
-    <div class="code" style="margin-top:24px">pip install diffusers==0.42.1 transformers==5.22.1 accelerate==1.15.0 peft==0.21.2 bitsandbytes==0.50.2
+    <div class="code" style="margin-top:24px">pip install diffusers==0.42.1 transformers==5.22.1 accelerate==1.15.0 peft==0.21.2 \
+  bitsandbytes==0.50.2 &quot;torchao&gt;=0.16.0<span class="s">&quot;
 curl -O https://raw.githubusercontent.com/huggingface/diffusers/v0.42.1/examples/dreambooth/train_dreambooth_lora.py
 
 accelerate launch train_dreambooth_lora.py \
-  <span class="k">--pretrained_model_name_or_path</span>=<span class="s">&quot;stable-diffusion-v1-5/stable-diffusion-v1-5&quot;</span> \
-  <span class="k">--instance_data_dir</span>=<span class="s">&quot;/content/data/train&quot;</span> \
-  <span class="k">--output_dir</span>=<span class="s">&quot;/content/knyface-lora&quot;</span> \
-  <span class="k">--instance_prompt</span>=<span class="s">&quot;photo of knyface person, a Kenyan face&quot;</span> \
+  <span class="k">--pretrained_model_name_or_path</span>=&quot;</span>stable-diffusion-v1-5/stable-diffusion-v1-5<span class="s">&quot; \
+  <span class="k">--instance_data_dir</span>=&quot;</span>/content/data/train<span class="s">&quot; \
+  <span class="k">--output_dir</span>=&quot;</span>/content/knyface-lora<span class="s">&quot; \
+  <span class="k">--instance_prompt</span>=&quot;</span>photo of knyface person, a Kenyan face&quot; \
   <span class="k">--resolution</span>=384 <span class="k">--center_crop</span> \
   <span class="k">--train_batch_size</span>=1 <span class="k">--gradient_accumulation_steps</span>=4 \
   <span class="k">--learning_rate</span>=1e-4 <span class="k">--lr_scheduler</span>=cosine <span class="k">--lr_warmup_steps</span>=50 \

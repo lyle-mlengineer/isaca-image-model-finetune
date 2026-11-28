@@ -88,13 +88,18 @@ what its flags accept between 0.x and 1.x.
 `diffusers` is the library; `peft` implements LoRA; `accelerate` launches the
 training loop; `bitsandbytes` provides the 8-bit optimiser; `transformers` supplies
 the CLIP text encoder.
+
+`torchao` gets a floor rather than an exact pin, because nothing here needs it and
+everything checks for it: diffusers declares `torchao>=0.15.0` as an optional extra
+and its import utilities probe for the package, so a present-and-current copy is one
+less way to fail at import time. The run itself never enables torchao.
 '''))
 
 cells.append(code(r'''
-%pip install -q "diffusers==0.42.1" "transformers==5.22.1" "accelerate==1.15.0" "peft==0.21.2" "bitsandbytes==0.50.2" "datasets"
+%pip install -q "diffusers==0.42.1" "transformers==5.22.1" "accelerate==1.15.0" "peft==0.21.2" "bitsandbytes==0.50.2" "torchao>=0.16.0" "datasets"
 
-import accelerate, bitsandbytes, diffusers, peft, transformers
-for module in (diffusers, transformers, accelerate, peft, bitsandbytes):
+import accelerate, bitsandbytes, diffusers, peft, torchao, transformers
+for module in (diffusers, transformers, accelerate, peft, bitsandbytes, torchao):
     print(f"{module.__name__:<14} {module.__version__}")
 '''))
 

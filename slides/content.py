@@ -793,7 +793,8 @@ SLIDES = [
         kicker="The command",
         title="The exact run, from a clean Colab",
         deck="Clone diffusers at a pinned tag, install the training extras, and launch. This is the whole recipe.",
-        code='''pip install diffusers==0.42.1 transformers==5.22.1 accelerate==1.15.0 peft==0.21.2 bitsandbytes==0.50.2
+        code='''pip install diffusers==0.42.1 transformers==5.22.1 accelerate==1.15.0 peft==0.21.2 \\
+  bitsandbytes==0.50.2 "torchao>=0.16.0"
 curl -O https://raw.githubusercontent.com/huggingface/diffusers/v0.42.1/examples/dreambooth/train_dreambooth_lora.py
 
 accelerate launch train_dreambooth_lora.py \\
@@ -813,6 +814,8 @@ accelerate launch train_dreambooth_lora.py \\
             "The training script is a single file. You do not need to clone the repo or install it — you "
             "need the five packages it imports and the file itself, pinned to the same tag as your "
             "diffusers version. If you use a newer tag, check the argument names: they do change. "
+            "The pins are exact, including torchao's floor, because an unpinned install is how the "
+            "last run died. "
             "The one flag that will bite you is --report_to=none, which every older tutorial shows: "
             "accelerate 1.x no longer accepts \"none\" and dies at startup with 'Unsupported logging "
             "capability'. Leave the flag out instead."
