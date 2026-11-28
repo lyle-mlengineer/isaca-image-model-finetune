@@ -57,7 +57,7 @@ def render_cover(s: dict) -> str:
   </div>
   <div class="faces">
     {rows}
-    <div class="cap">Samples from the training set · lyle-mlengineer/kenyan-celeb-faces</div>
+    <div class="cap">Samples from the training set<br>lyle-mlengineer/kenyan-celeb-faces</div>
   </div>
   <div class="meta">{meta}</div>
 </section>"""

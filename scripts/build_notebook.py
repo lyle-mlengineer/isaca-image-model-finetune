@@ -620,40 +620,96 @@ cells.append(md(r'''
 `demo.launch(share=True)` gives you a public `*.gradio.live` URL that lives as long
 as this runtime. Good for a workshop, useless tomorrow.
 
-The full version of this interface — presets, seed control, the ethics accordion —
-lives in `app/ui.py` in the repo, and `app/modal_app.py` serves the *same* Blocks
-object from a serverless GPU with a permanent URL.
+The interface below is the same one shipped in `app/ui.py`, minus the model loading
+(it reuses the `pipe` you already have in memory). The deployment section of the
+handbook shows how `app/modal_app.py` serves this same Blocks object from a
+serverless GPU, and how a Hugging Face Space does the same for free.
+
+Note the ethics accordion. It is not decoration: once a stranger can press
+**Generate**, the thing is a product, and products carry obligations.
 '''))
 
 cells.append(code(r'''
 import gradio as gr
 
+PRESETS = {
+    "Window light": "photo of knyface person, a Kenyan face, soft window light, shallow depth of field, 50mm",
+    "Studio": "photo of knyface person, a Kenyan face, studio softbox, neutral background, 85mm",
+    "Market, dusk": "photo of knyface person, a Kenyan face, outdoor market at dusk, warm practical lights, 35mm",
+    "Editorial": "photo of knyface person, a Kenyan face, editorial portrait, muted earth tones, medium format",
+    "Golden hour": "photo of knyface person, a Kenyan face, golden hour backlight, lens flare, 85mm",
+    "Black and white": "photo of knyface person, a Kenyan face, black and white film portrait, grainy",
+}
 
-def generate(prompt, negative, steps, cfg, seed, count):
+CSS = """
+:root { --bone:#F7F2E7; --paper:#FFFDF8; --ink:#151713; --muted:#6E7064;
+        --terra:#C4512B; --line:#DED6C4; }
+body, .gradio-container { background: var(--bone) !important; }
+#title h1 { font-family: Georgia, serif; font-weight: 500; letter-spacing:-.02em;
+            color: var(--ink); font-size: 1.9rem; margin: 0; }
+#title p { color: var(--muted); margin: .3rem 0 0; }
+#go { background: var(--terra) !important; border: none !important; color: #fff !important;
+      font-weight: 600 !important; }
+"""
+
+
+def generate(prompt, negative, steps, cfg, seed, count, size):
     images = []
     for i in range(int(count)):
         gen = torch.Generator("cuda").manual_seed(int(seed) + i)
-        images.append(pipe(prompt=prompt, negative_prompt=negative,
-                           num_inference_steps=int(steps), guidance_scale=float(cfg),
-                           generator=gen).images[0])
+        images.append((
+            pipe(prompt=prompt, negative_prompt=negative,
+                 num_inference_steps=int(steps), guidance_scale=float(cfg),
+                 height=int(size), width=int(size), generator=gen).images[0],
+            f"seed {int(seed) + i}",
+        ))
     return images
 
 
-demo = gr.Interface(
-    fn=generate,
-    inputs=[
-        gr.Textbox(value=PROMPT, label="Prompt", lines=3),
-        gr.Textbox(value=NEGATIVE, label="Negative prompt", lines=2),
-        gr.Slider(12, 50, value=28, step=1, label="Steps"),
-        gr.Slider(1.0, 12.0, value=6.5, step=0.5, label="CFG"),
-        gr.Number(value=42, precision=0, label="Seed"),
-        gr.Slider(1, 4, value=2, step=1, label="Images"),
-    ],
-    outputs=gr.Gallery(columns=2, height=520),
-    title="Kenyan faces — LoRA demo",
-    description="Stable Diffusion 1.5 + a rank-16 LoRA. Trigger token: knyface.",
-    examples=[[PROMPT, NEGATIVE, 28, 6.5, 42, 2]],
-)
+with gr.Blocks(title="Kenyan faces — LoRA demo", css=CSS) as demo:
+    with gr.Column(elem_id="title"):
+        gr.Markdown(
+            "# Kenyan faces, by a model you trained\n"
+            "Stable Diffusion 1.5 + a rank-16 LoRA. The trigger token is `knyface`."
+        )
+
+    with gr.Row():
+        with gr.Column(scale=5):
+            prompt = gr.Textbox(label="Prompt", value=PROMPT, lines=3,
+                                info="Keep `knyface` early. Describe the photograph, not the vibe.")
+            presets = [gr.Button(name, size="sm") for name in PRESETS]
+            negative = gr.Textbox(label="Negative prompt", value=NEGATIVE, lines=2)
+            with gr.Row():
+                steps = gr.Slider(12, 50, value=28, step=1, label="Steps")
+                cfg = gr.Slider(1.0, 12.0, value=6.5, step=0.5, label="CFG")
+            with gr.Row():
+                count = gr.Slider(1, 4, value=2, step=1, label="Images")
+                size = gr.Slider(384, 768, value=512, step=64, label="Size")
+            with gr.Row():
+                seed = gr.Number(value=42, precision=0, label="Seed", scale=3)
+                dice = gr.Button("Randomise", size="sm", scale=1)
+            go = gr.Button("Generate", elem_id="go", variant="primary")
+
+        with gr.Column(scale=7):
+            gallery = gr.Gallery(label=None, columns=2, height=520,
+                                 object_fit="cover", show_label=False)
+            with gr.Accordion("What this model is — and is not", open=False):
+                gr.Markdown(
+                    "Trained on **publicly posted photographs of Kenyan public figures** "
+                    "collected into `lyle-mlengineer/kenyan-celeb-faces`. It learns a "
+                    "distribution — skin tones, lighting, camera habits — not a person.\n\n"
+                    "- It will not reliably reproduce any specific individual, and it should not be used to try.\n"
+                    "- Do not use it to make images of real people saying or doing things they did not.\n"
+                    "- Outputs inherit the dataset's biases: mostly studio lighting, mostly young faces, mostly Nairobi.\n\n"
+                    "If you deploy this, add a safety checker and a visible AI-generated label."
+                )
+
+    for button, name in zip(presets, PRESETS):
+        button.click(lambda n=name: PRESETS[n], outputs=prompt)
+    dice.click(lambda: __import__("random").randint(0, 2**31 - 1), outputs=seed)
+    go.click(generate, inputs=[prompt, negative, steps, cfg, seed, count, size],
+             outputs=gallery)
+
 demo.launch(share=True, debug=False)
 '''))
 

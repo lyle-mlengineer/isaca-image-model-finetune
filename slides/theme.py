@@ -166,8 +166,8 @@ h1.title {{
   filter:grayscale(.15) contrast(1.02);
 }}
 .cover .faces .cap {{
-  margin-top:14px; font-family:'JetBrains Mono',monospace; font-size:9px;
-  letter-spacing:.1em; color:rgba(247,242,231,.4); text-transform:uppercase;
+  margin-top:13px; font-family:'JetBrains Mono',monospace; font-size:8.5px;
+  line-height:1.7; letter-spacing:.03em; color:rgba(247,242,231,.42);
 }}
 
 /* ---------- section ---------- */

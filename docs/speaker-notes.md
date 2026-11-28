@@ -162,7 +162,7 @@ DreamBooth's single-prompt mode is the simplest path. It works well for a domain
 
 ## 41. The exact run, from a clean Colab
 
-Pinned to diffusers v0.35.1 for reproducibility. If you use a newer tag, check the argument names — the DreamBooth script has changed over time. On Colab, restart the runtime after installing xformers if you hit an import error.
+The training script is a single file. You do not need to clone the repo or install it — you need the five packages it imports and the file itself, pinned to the same tag as your diffusers version. If you use a newer tag, check the argument names: they do change.
 
 ## 42. Every dial, and why it is set there
 

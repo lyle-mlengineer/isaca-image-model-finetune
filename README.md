@@ -29,12 +29,37 @@ open docs/Kenyan-Faces-Deck.pdf        # or the notebook, if you just want to tr
 The result is a **14 MB LoRA adapter** that turns Stable Diffusion 1.5 into a generator of
 photorealistic Kenyan faces, bound to the trigger token `knyface`.
 
+Every document is built from the same sources as the code, so they cannot drift out of
+date: the deck from `slides/content.py`, the handbook from `docs/handbook.md`, and the
+notebook from `scripts/build_notebook.py`.
+
 ---
+
+## Choose your path
+
+| If you want to… | Start here | Time |
+|---|---|---|
+| **Just generate faces** | `app/ui.py`, or the Space / Modal URL once deployed | 2 min |
+| **Train your own adapter** | the Colab notebook, top to bottom | ~2 h |
+| **Understand how it works** | `docs/Kenyan-Faces-Handbook.pdf`, Parts I–V | ~3 h |
+| **Present it to others** | `docs/Kenyan-Faces-Deck.pdf` + `docs/speaker-notes.md` | — |
+| **Ship a public demo** | Publish to Hugging Face, then deploy to Modal | ~20 min |
 
 ## The 60-second version
 
-1. Open the notebook in Colab with a **T4 GPU** runtime.
-2. Add your Hugging Face token as a Colab secret called `HF_TOKEN`.
+### Before you begin
+
+- [ ] A Google account (for Colab) — no GPU needed on your own machine
+- [ ] A free [Hugging Face account](https://huggingface.co/join) and a **write** token
+- [ ] About two hours of uninterrupted runtime, and a browser tab you can leave open
+- [ ] Optional, for deployment: a [Modal](https://modal.com) account (free credits included)
+
+### Then, three steps
+
+1. Open the notebook in Colab with a **T4 GPU** runtime
+   (*Runtime → Change runtime type → T4 GPU*). Do this before running anything.
+2. Add your Hugging Face token as a Colab secret called `HF_TOKEN` (key icon in the left
+   sidebar → *Notebook access* on). The token never appears in the notebook.
 3. Run the cells. It audits the data, trains for ~2 hours, shows you before/after
    comparisons, uploads the adapter to your Hugging Face account, and launches a UI.
 
@@ -53,13 +78,16 @@ Everything else in this repo exists to explain, reproduce, or ship that.
 │   ├── prepare_dataset.py    # audit, filter, square-crop, caption
 │   ├── train_lora.py         # opinionated wrapper around the official script
 │   ├── inference.py          # CLI generation
+│   ├── build_docs.py         # handbook → PDF (WeasyPrint) + DOCX (python-docx)
+│   ├── build_notebook.py     # regenerates the Colab notebook
 │   └── fetch_assets.py       # fonts + credited dataset samples for the deck
 ├── app/
 │   ├── ui.py                 # Gradio Blocks — used by Colab, Spaces and Modal
 │   ├── modal_app.py          # serverless GPU deployment
 │   └── space/                # README + requirements for a ZeroGPU Space
 ├── slides/                   # the deck, as a Python content model + SVG figures
-├── docs/                     # the deck, the handbook, speaker notes
+├── docs/                     # deck PDF, slides PPTX, handbook PDF/DOCX, notes
+├── build/                    # render intermediates (git-ignored)
 ├── assets/                   # fonts, 12 credited dataset samples, figures
 └── requirements.txt
 ```
@@ -288,19 +316,33 @@ wait.
 
 ---
 
-## The deck and the handbook
+## Building the documents
 
 The deck is generated from a single Python content model (`slides/content.py`), so the PDF,
 the PowerPoint and the speaker notes cannot drift apart.
 
 ```bash
-make deck     # slides/deck.html → build/slides.pdf
-make slides   # docs/Kenyan-Faces-Slides.pptx  (native, editable, with notes)
-make docs     # docs/Kenyan-Faces-Handbook.pdf + .docx
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt     # + Chrome, LibreOffice and poppler-utils on PATH
+
+make deck     # slides/deck.html → docs/Kenyan-Faces-Deck.pdf   (56 pages, 16:9)
+make slides   # docs/Kenyan-Faces-Slides.pptx                  (editable, speaker notes)
+make docs     # docs/Kenyan-Faces-Handbook.pdf + .docx          (A4, ~50 pages)
 ```
 
-Figures are hand-built SVG (`slides/figures.py`), rasterised at 2× for the PowerPoint. No
-chart library, no stock imagery, no template.
+All three targets are repeatable: same content and same layout on every machine, because
+the fonts and figures travel with the repo rather than being fetched at build time. The
+deck is a single HTML file printed to PDF by headless Chrome; the handbook is Markdown
+rendered by WeasyPrint (PDF) and python-docx (DOCX). Both share the same palette, fonts,
+and figure set as the slides.
+
+**The DOCX needs one pass to paginate.** `make docs` builds the Word file, renders it once
+with LibreOffice to discover which page each heading lands on, then rebuilds with the
+contents page filled in. If LibreOffice is not installed, the contents page still lists
+every section but without page numbers.
+
+Figures are hand-built SVG (`slides/figures.py`), rasterised at 2× for PowerPoint and
+reused by the handbook. No chart library, no stock imagery, no template.
 
 ---
 

@@ -7,6 +7,7 @@
 #   make deck slides docs
 #
 PY      ?= python3
+PY_ABS  := $(abspath $(PY))
 CHROME  ?= google-chrome
 OUT     ?= docs
 BUILD   ?= build
@@ -47,7 +48,7 @@ assets:  ## re-download fonts and the 12 credited dataset samples
 	$(PY) scripts/make_static_fonts.py
 
 deck:  ## render the slide deck → docs/Kenyan-Faces-Deck.pdf
-	cd slides && $(PY) build_html.py
+	cd slides && $(PY_ABS) build_html.py
 	cd slides && $(CHROME) --headless --disable-gpu --no-sandbox \
 	  --allow-file-access-from-files --hide-scrollbars --no-pdf-header-footer \
 	  --virtual-time-budget=15000 \
@@ -55,8 +56,8 @@ deck:  ## render the slide deck → docs/Kenyan-Faces-Deck.pdf
 	@echo "wrote $(OUT)/Kenyan-Faces-Deck.pdf"
 
 slides:  ## build the editable PowerPoint → docs/Kenyan-Faces-Slides.pptx
-	cd slides && $(PY) render_figures.py
-	cd slides && $(PY) build_pptx.py
+	cd slides && $(PY_ABS) render_figures.py
+	cd slides && $(PY_ABS) build_pptx.py
 
 docs:  ## build the handbook PDF + DOCX → docs/
 	$(PY) scripts/build_docs.py

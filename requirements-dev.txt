@@ -1,5 +1,10 @@
 # Extra packages needed to rebuild the deck, the handbook and the notebook.
 # Nothing here is required to train or run the model.
+#
+# System tools used by `make deck` / `make docs`:
+#   google-chrome   prints the deck HTML to PDF
+#   libreoffice     measures DOCX pagination for the handbook contents page
+#   poppler-utils   pdftotext, used by the same step (and by the QA scripts)
 python-pptx>=1.0
 python-docx>=1.1
 weasyprint>=62
