@@ -105,10 +105,9 @@ def main() -> int:
             "Two knobs decide almost everything:\n"
             "  --steps            too low = undercooked, too high = memorised\n"
             "  --rank             capacity of the correction; 16 is plenty for faces\n\n"
-            "The default is 450 steps at 384px: about 20 minutes of stepping on a T4\n"
-            "(~25 end to end), and enough to learn this dataset. Have more GPU budget?\n"
-            "1200 steps at 512px is the quality run (about 90 minutes) and buys finer\n"
-            "skin texture.\n"
+            "The default is 1500 steps at 384px: about 70 minutes on a T4, and enough\n"
+            "to learn this dataset. Have the GPU budget for finer skin texture? The same\n"
+            "1500 steps at 512px is ~2 hours."
         ),
     )
     ap.add_argument("--dataset", default="data/train", help="folder of images (images only!)")
@@ -118,13 +117,13 @@ def main() -> int:
     ap.add_argument("--base-model", default=BASE_MODEL)
     ap.add_argument("--resolution", type=int, default=384, choices=sorted(VRAM))
     ap.add_argument("--rank", type=int, default=16, help="LoRA rank (default: 16)")
-    ap.add_argument("--steps", type=int, default=450, help="max training steps")
+    ap.add_argument("--steps", type=int, default=1500, help="max training steps")
     ap.add_argument("--batch", type=int, default=1)
     ap.add_argument("--grad-accum", type=int, default=4)
     ap.add_argument("--lr", type=float, default=1e-4)
-    ap.add_argument("--warmup", type=int, default=50, help="LR warmup steps")
+    ap.add_argument("--warmup", type=int, default=100, help="LR warmup steps")
     ap.add_argument("--seed", type=int, default=42)
-    ap.add_argument("--save-every", type=int, default=150, help="checkpoint interval")
+    ap.add_argument("--save-every", type=int, default=300, help="checkpoint interval")
     ap.add_argument("--resume", nargs="?", const="latest", default=None,
                     help="resume from a checkpoint ('latest' or a step number)")
     ap.add_argument("--no-xformers", action="store_true", help="disable memory-efficient attention")
@@ -250,8 +249,8 @@ misrepresent a real person's likeness.
 
 ## Training
 
-LoRA rank 16, 384px, 450 steps, batch 1 × gradient accumulation 4, 8-bit Adam,
-fp16, on a single T4 — about 20 minutes of stepping.
+LoRA rank 16, 384px, 1500 steps, batch 1 × gradient accumulation 4, 8-bit Adam,
+fp16, on a single T4 — about 70 minutes.
 """
     (Path(folder) / "README.md").write_text(card)
     api.upload_folder(folder_path=folder, repo_id=repo_id, repo_type="model")

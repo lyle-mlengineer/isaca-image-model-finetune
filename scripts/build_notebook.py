@@ -32,7 +32,7 @@ happened in between.
 
 | | |
 |---|---|
-| **Time** | ~10 min setup + **~25 min training** |
+| **Time** | ~10 min setup + **~75 min training** |
 | **Cost** | £0 on Colab's free T4 |
 | **Data** | [`lyle-mlengineer/kenyan-celeb-faces`](https://huggingface.co/datasets/lyle-mlengineer/kenyan-celeb-faces) — 889 train / 107 val / 117 test |
 | **Base model** | Stable Diffusion 1.5 (CreativeML OpenRAIL-M) |
@@ -379,20 +379,21 @@ What the important flags do:
 | `--instance_prompt` | The caption used for every image. This is where the trigger lives. |
 | `--rank=16` | LoRA capacity. 16 is plenty for a domain; 64 starts memorising. |
 | `--gradient_accumulation_steps=4` | Four images per optimiser step → effective batch 4 inside 16 GB. |
-| `--max_train_steps=450` | 450 × 4 = 1800 image passes ≈ 2.0 epochs over 889 images. |
+| `--max_train_steps=1500` | 1500 × 4 = 6000 image passes ≈ 6.7 epochs over 889 images. |
 | `--use_8bit_adam` | Halves optimiser memory. Non-negotiable on a T4. |
 | `--gradient_checkpointing` | Trades ~30% speed for ~40% less activation memory. |
-| `--checkpointing_steps=150` | Three checkpoints (150/300/450), so you can pick with your eyes, not the loss. |
+| `--checkpointing_steps=300` | Five checkpoints (300…1500); the last two are kept, so you can pick with your eyes, not the loss. |
 | `--report_to=tensorboard` | Inert here: the script never calls `init_trackers`, so nothing is written. Never `none` — accelerate 1.x rejects it. |
 
-**What to expect:** about 20 minutes of stepping on the free T4 (~25 with model load
-and checkpoint saves), and a loss that falls fast for the first 50 steps, then wobbles
-between roughly 0.05 and 0.2. Loss on this objective is noisy by construction — it is a
-prediction of random noise. Do not chase it.
+**What to expect:** about 70 minutes of stepping on the free T4 (~75 with model load and
+checkpoint saves), and a loss that falls fast for the first 100 steps, then wobbles between
+roughly 0.05 and 0.2. Loss on this objective is noisy by construction — it is a prediction
+of random noise. Do not chase it.
 
-384 px is the time/quality trade. It costs about 2.7 s per step instead of 4.8 s at
-512, which buys roughly 1.8× more passes over the data inside the same half hour.
-The dataset's median image is only ~240 × 280, so very little real detail is lost.
+384 px is the time trade: ~2.7 s per step instead of 4.8 s at 512, so 1500 steps fits in a
+lunch break. The dataset's median image is only ~240 × 280, so the extra pixels at 512 buy
+some skin texture and not much else. Have the GPU budget? `--resolution=512` at the same
+1500 steps is ~2 hours.
 '''))
 
 cells.append(code(r'''
@@ -443,8 +444,8 @@ cmd = [
     f"--instance_prompt={CAPTION}",
     "--resolution=384", "--center_crop",
     "--train_batch_size=1", "--gradient_accumulation_steps=4",
-    "--learning_rate=1e-4", "--lr_scheduler=cosine", "--lr_warmup_steps=50",
-    "--max_train_steps=450", "--checkpointing_steps=150",
+    "--learning_rate=1e-4", "--lr_scheduler=cosine", "--lr_warmup_steps=100",
+    "--max_train_steps=1500", "--checkpointing_steps=300",
     "--checkpoints_total_limit=2",
     "--mixed_precision=fp16", "--gradient_checkpointing",
     "--use_8bit_adam", "--allow_tf32",
@@ -614,11 +615,11 @@ Read the comparison like a critic, not a fan:
 - **Did the skin tone change?** It should have. The dataset is the teacher.
 - **Did the lighting change?** Studio-ish, window light, warm — whatever the data had.
 - **Did the framing change?** Head-and-shoulders is a dataset habit, not a prompt.
-- **Is anything melting?** Hands, ears, jewellery, backgrounds. That is the cost of 450 steps at 384 px.
+- **Is anything melting?** Hands, ears, jewellery, backgrounds. That is the cost of 1500 steps at 384 px.
 
 Then try prompts the dataset supports: *studio*, *market at dusk*, *golden hour*,
 *black and white*. If every prompt produces the same photograph, you have trained a
-memorisation, not a distribution — go back to a checkpoint at 450 steps.
+memorisation, not a distribution — go back to a checkpoint at 900 steps.
 '''))
 
 cells.append(code(r'''
@@ -640,14 +641,14 @@ display(grid(sweep, cols=4, cell=190))
 cells.append(md(r'''
 ### Picking a checkpoint
 
-Every 150 steps the script wrote a folder — 150, 300, 450. `--checkpoints_total_limit=2`
-keeps the last two, so after a full run you have `checkpoint-300`, `checkpoint-450` and the
+Every 300 steps the script wrote a folder — 300, 600, 900, 1200, 1500. `--checkpoints_total_limit=2`
+keeps the last two, so after a full run you have `checkpoint-1200`, `checkpoint-1500` and the
 final weights. They are different models: the early one is more general, the last one
 knows the dataset best. Load two and compare.
 '''))
 
 cells.append(code(r'''
-for step in (300, 450):
+for step in (1200, 1500):
     ckpt = f"/content/knyface-lora/checkpoint-{step}"
     if not Path(ckpt).exists():
         print("missing", ckpt)
@@ -714,7 +715,7 @@ without a clear AI-generated label.
 
 ## Training
 
-Rank 16, 384 px, 450 steps, batch 1 × gradient accumulation 4, 8-bit Adam, fp16,
+Rank 16, 384 px, 1500 steps, batch 1 × gradient accumulation 4, 8-bit Adam, fp16,
 gradient checkpointing, on a single Tesla T4. Base model: `{BASE_MODEL}`.
 """
 
@@ -854,7 +855,7 @@ cells.append(md(r'''
 |---|---|---|
 | `CUDA out of memory` at step 0 | batch, resolution, or a stale runtime | `--resolution=384`, restart runtime |
 | `UnidentifiedImageError` | non-image files in the data folder | keep JSON one level up |
-| Faces look waxy / over-saturated | too many steps | use `checkpoint-450` |
+| Faces look waxy / over-saturated | too many steps | use `checkpoint-900` |
 | Output ignores `knyface` | trigger missing from `--instance_prompt` | it must be in every caption |
 | Every prompt looks identical | overfitting / memorisation | fewer steps, lower rank |
 | Hands and ears are wrong | 384 px, small dataset | crop tighter, or accept it |

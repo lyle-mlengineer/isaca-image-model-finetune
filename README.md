@@ -1,6 +1,6 @@
 # Faces of Kenya
 
-**Fine-tuning an image model to generate realistic Kenyan faces — on a free Colab T4, in about 25 minutes, for £0.**
+**Fine-tuning an image model to generate realistic Kenyan faces — on a free Colab T4, in about 75 minutes, for £0.**
 
 This repo is a complete, self-contained teaching kit: the deck, the handbook, a runnable
 notebook, and the code to publish and deploy the result. It assumes you know some Python
@@ -40,7 +40,7 @@ notebook from `scripts/build_notebook.py`.
 | If you want to… | Start here | Time |
 |---|---|---|
 | **Just generate faces** | `app/ui.py`, or the Space / Modal URL once deployed | 2 min |
-| **Train your own adapter** | the Colab notebook, top to bottom | ~35 min |
+| **Train your own adapter** | the Colab notebook, top to bottom | ~1 h 30 |
 | **Understand how it works** | `docs/Kenyan-Faces-Handbook.pdf`, Parts I–V | ~3 h |
 | **Present it to others** | `docs/Kenyan-Faces-Deck.pdf` + `docs/speaker-notes.md` | — |
 | **Ship a public demo** | Publish to Hugging Face, then deploy to Modal | ~20 min |
@@ -60,7 +60,7 @@ notebook from `scripts/build_notebook.py`.
    (*Runtime → Change runtime type → T4 GPU*). Do this before running anything.
 2. Add your Hugging Face token as a Colab secret called `HF_TOKEN` (key icon in the left
    sidebar → *Notebook access* on). The token never appears in the notebook.
-3. Run the cells. It audits the data, trains for ~20 minutes, shows you before/after
+3. Run the cells. It audits the data, trains for ~70 minutes, shows you before/after
    comparisons, uploads the adapter to your Hugging Face account, and launches a UI.
 
 Everything else in this repo exists to explain, reproduce, or ship that.
@@ -103,8 +103,8 @@ The notebook is deliberately verbose: it explains each decision at the point you
 including why the folder must contain images only, and why the loss curve is not the thing
 to watch.
 
-**Cost:** a free T4 for ~25 minutes. If you pay for Colab Pro, a T4 costs roughly $0.35/hour
-— about $0.15 for this run.
+**Cost:** a free T4 for ~75 minutes. If you pay for Colab Pro, a T4 costs roughly $0.35/hour
+— about $0.40 for this run.
 
 ---
 
@@ -118,7 +118,7 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
 make data      # download, audit, crop, caption  → data/train + data/preview.jpg
-make train     # ~25 min on a T4                  → lora/knyface/
+make train     # ~75 min on a T4                 → lora/knyface/
 make infer     # 4 images + a contact sheet        → renders/
 make ui        # http://localhost:7860
 ```
@@ -144,9 +144,9 @@ Three consequences, all of which shape the recipe:
 
 - **No captions → DreamBooth.** One fixed prompt for every image, with a rare trigger token.
 - **Not square → centre-crop to 384.** Stretching distorts faces; cropping does not.
-- **Small and low-resolution → 384 px, rank 16, 450 steps.** The dataset's median image is
-  only 239 × 281, so 384 px is already a mild upscale. Training bigger invents detail that
-  is not in the data and doubles the time.
+- **Small and low-resolution → 384 px, rank 16, 1500 steps.** The dataset's median image is
+  only 239 × 281, so 384 px is already a mild upscale. The step count, not the resolution,
+  is what buys skin texture and hair detail from a set this small.
 
 `scripts/prepare_dataset.py` prints the audit and rejects anything it cannot defend:
 
@@ -201,8 +201,8 @@ accelerate launch train_dreambooth_lora.py \
   --instance_prompt="photo of knyface person, a Kenyan face" \
   --resolution=384 --center_crop \
   --train_batch_size=1 --gradient_accumulation_steps=4 \
-  --learning_rate=1e-4 --lr_scheduler=cosine --lr_warmup_steps=50 \
-  --max_train_steps=450 --checkpointing_steps=150 \
+  --learning_rate=1e-4 --lr_scheduler=cosine --lr_warmup_steps=100 \
+  --max_train_steps=1500 --checkpointing_steps=300 \
   --mixed_precision=fp16 --gradient_checkpointing \
   --use_8bit_adam --rank=16 --seed=42 --report_to=tensorboard
 ```
@@ -225,21 +225,22 @@ trackers and exits at startup with `Unsupported logging capability: none`.
 |---|---|---|
 | `--instance_prompt` | `photo of knyface person, a Kenyan face` | The only caption. The trigger lives here. |
 | `--rank` | `16` | Enough capacity for a domain; 64 starts memorising. |
-| `--resolution` | `384` | ~2.7 s per step instead of 4.8 s at 512. 1.8× more passes in the same half hour. |
+| `--resolution` | `384` | ~2.7 s per step instead of 4.8 s at 512, so 1500 steps fit a lunch break. |
 | `--gradient_accumulation_steps` | `4` | Effective batch 4 inside 16 GB. |
-| `--max_train_steps` | `450` | 450 × 4 = 1800 passes ≈ 2.0 epochs over 889 images. |
+| `--max_train_steps` | `1500` | 1500 × 4 = 6000 passes ≈ 6.7 epochs over 889 images. |
 | `--use_8bit_adam` | on | Halves optimiser memory. Non-negotiable on a T4. |
 | `--gradient_checkpointing` | on | ~40% less activation memory for ~30% more time. |
-| `--checkpointing_steps` | `150` | Three checkpoints (150/300/450); the last two are kept. |
+| `--checkpointing_steps` | `300` | Five checkpoints (300…1500); the last two are kept. |
 
-**How long:** ~25 minutes on a free T4 (about 20 minutes of stepping plus model load and
-checkpoint saves). **How much:** £0, or ~$0.15 of paid Colab.
+**How long:** ~75 minutes on a free T4 (1500 steps at ~2.7 s each, plus model load and
+checkpoint saves). **How much:** £0, or ~$0.40 of paid Colab.
 
-**Fast run vs quality run.** 384 px / 450 steps is the default because it fits a coffee
-break and still learns the domain. If you have the GPU budget, 512 px / 1200 steps is
-~90 minutes and buys finer skin texture and hair detail. Everything else stays the same.
+**Steps vs resolution.** 1500 steps at 384 px is the default: ~6.7 epochs, ~75 minutes, and
+enough passes to leave the undercooked look behind. If you have the GPU budget, the same
+1500 steps at 512 px is ~2 hours and buys a little more skin texture — the dataset's median
+image is only ~240 × 280, so it does not buy much else.
 
-**What good looks like:** the loss drops fast for the first 50 steps, then wobbles between roughly
+**What good looks like:** the loss drops fast for the first 100 steps, then wobbles between roughly
 0.05 and 0.2 forever. It is a prediction of random noise; it is noisy by construction. Judge
 the model by looking at images, not at the curve.
 
@@ -375,7 +376,7 @@ reused by the handbook. No chart library, no stock imagery, no template.
 | `Unsupported logging capability: none` | accelerate 1.x dropped `--report_to=none` | delete the flag — nothing is logged either way |
 | `CUDA out of memory` at step 0 | batch, resolution, or a stale runtime | `--resolution 320`, restart the runtime |
 | `UnidentifiedImageError` | non-image files in the data folder | keep the manifest one level up |
-| Faces look waxy | too many steps | load `checkpoint-300` instead of the final weights |
+| Faces look waxy | too many steps | load `checkpoint-900` instead of the final weights |
 | `knyface` has no effect | trigger missing from `--instance_prompt` | it must be in every caption |
 | Every prompt looks the same | overfitting | fewer steps, lower rank |
 | `401` loading the dataset | not logged in | `hf auth login` |
